@@ -85,3 +85,40 @@ model StoreSetting {
   value     Json
   updatedAt DateTime @updatedAt
 }
+
+model WhatsAppAuth {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  key       String   @unique
+  data      String
+  updatedAt DateTime @updatedAt
+}
+
+model Leader {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  name         String
+  designation  String
+  company      String   @default("Lamma Farmer Producer Co. Ltd.")
+  badge        String?
+  description  String
+  imageUrl     String
+  displayOrder Int      @default(0)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Blog {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  title         String
+  slug          String   @unique
+  category      String
+  author        String
+  publishedDate String
+  readTime      String   @default("4 min read")
+  summary       String
+  content       String
+  imageUrl      String?
+  isPublished   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}

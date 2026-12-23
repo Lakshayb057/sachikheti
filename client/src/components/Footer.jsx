@@ -13,7 +13,22 @@ export default function Footer({ onNavigate, onSelectCategory }) {
     instagramUrl: 'https://www.instagram.com/sachi_kheti?evlk=MWJuaXc1MGk4NGo3aw%3D%3D&utm_source=qr',
   });
 
+  const [categories, setCategories] = useState([]);
+
+  const fetchFooterCategories = () => {
+    fetch('/api/categories')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.data)) {
+          setCategories(data.data);
+        }
+      })
+      .catch(() => {});
+  };
+
   useEffect(() => {
+    fetchFooterCategories();
+
     fetch('/api/settings/contact')
       .then((res) => res.json())
       .then((data) => {
@@ -31,8 +46,12 @@ export default function Footer({ onNavigate, onSelectCategory }) {
         }
       };
       socket.on('settings:contact-updated', handleContactUpdate);
+      socket.on('categories:updated', fetchFooterCategories);
+      socket.on('catalogs:updated', fetchFooterCategories);
       return () => {
         socket.off('settings:contact-updated', handleContactUpdate);
+        socket.off('categories:updated', fetchFooterCategories);
+        socket.off('catalogs:updated', fetchFooterCategories);
       };
     }
   }, []);
@@ -108,31 +127,17 @@ export default function Footer({ onNavigate, onSelectCategory }) {
                   🌾 All Farm Products
                 </a>
               </li>
-              <li>
-                <a href="/products?category=dairy" onClick={(e) => handleCategory(e, 'dairy')} className="footer-link">
-                  🥛 Pure Cow Ghee & A2 Dairy
-                </a>
-              </li>
-              <li>
-                <a href="/products?category=produce" onClick={(e) => handleCategory(e, 'produce')} className="footer-link">
-                  🌻 Cold-Pressed Oils & Forest Honey
-                </a>
-              </li>
-              <li>
-                <a href="/products?category=manure" onClick={(e) => handleCategory(e, 'manure')} className="footer-link">
-                  🌱 Organic Vermicompost & Fertilizers
-                </a>
-              </li>
-              <li>
-                <a href="/products?category=machinery" onClick={(e) => handleCategory(e, 'machinery')} className="footer-link">
-                  🚜 Tractor Implements & Machinery
-                </a>
-              </li>
-              <li>
-                <a href="/products?category=sweets" onClick={(e) => handleCategory(e, 'sweets')} className="footer-link">
-                  🍯 Desi Ghee Atta Pinnis & Sweets
-                </a>
-              </li>
+              {categories.map((cat) => (
+                <li key={cat.id || cat.slug}>
+                  <a
+                    href={`/products?category=${cat.slug}`}
+                    onClick={(e) => handleCategory(e, cat.slug)}
+                    className="footer-link"
+                  >
+                    🌾 {cat.name}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
 

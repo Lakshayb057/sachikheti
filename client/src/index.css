@@ -1030,17 +1030,29 @@ a {
   transform: scale(1.05);
 }
 
-.product-card-tag {
+.product-card-tags {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.product-card-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
   font-size: 0.72rem;
   font-weight: 700;
   padding: 4px 10px;
   border-radius: var(--radius-full);
-  z-index: 2;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   letter-spacing: 0.02em;
+  line-height: 1.2;
 }
 
 .product-card-tag.badge-gold,
@@ -1168,13 +1180,17 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .product-price-box {
   display: flex;
   align-items: baseline;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  flex: 1 1 115px;
+  min-width: 0;
 }
 
 .product-currency {
@@ -1184,16 +1200,18 @@ a {
 }
 
 .product-price {
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   font-weight: 800;
   color: #0A3E22;
-  line-height: 1;
+  line-height: 1.1;
 }
 
 .product-unit {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: #7A8B80;
-  margin-left: 2px;
+  line-height: 1.25;
+  max-width: 100%;
+  word-break: break-word;
 }
 
 .product-card-actions,
@@ -1201,6 +1219,8 @@ a {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .btn-icon-whatsapp {
@@ -3118,6 +3138,11 @@ a {
   margin-bottom: clamp(16px, 3.5vw, 20px);
 }
 
+.admin-login-brand > div {
+  min-width: 0;
+  flex: 1;
+}
+
 .admin-login-logo {
   width: clamp(44px, 11vw, 54px);
   height: clamp(44px, 11vw, 54px);
@@ -3151,6 +3176,7 @@ a {
 .admin-login-badge {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   background: var(--green-50);
   border: 1px solid var(--green-100);
@@ -4085,19 +4111,42 @@ a {
   box-sizing: border-box;
 }
 
+.admin-toast-stack {
+  position: fixed;
+  top: 78px;
+  right: 20px;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(380px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
 .admin-toast-banner {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 10px;
   background: #ECFDF5;
   border: 1px solid #10B981;
   color: #065F46;
-  padding: 12px 18px;
-  border-radius: var(--radius-md);
-  margin-bottom: 24px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 0.88rem;
   font-weight: 600;
-  box-shadow: var(--shadow-sm);
+  line-height: 1.4;
+  box-shadow: 0 12px 28px rgba(10, 62, 34, 0.16);
+  pointer-events: auto;
   animation: slideIn 0.25s ease;
+}
+
+@media (max-width: 640px) {
+  .admin-toast-stack {
+    top: 70px;
+    right: 12px;
+    width: calc(100vw - 24px);
+  }
 }
 
 .admin-tab-view {

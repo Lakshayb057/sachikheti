@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Clock, ArrowRight, User, Tag, CheckCircle2, X } from 'lucide-react';
+import { Calendar, Clock, ArrowRight, User, X } from 'lucide-react';
+import { getSocket } from '../lib/socket';
 
 const BLOG_POSTS = [
   {
@@ -8,10 +9,10 @@ const BLOG_POSTS = [
     slug: 'vedic-bilona-ghee-method',
     category: 'Vedic Dairy',
     author: 'Paramjit Singh (Managing Director)',
-    date: 'November 15, 2026',
+    publishedDate: 'November 15, 2026',
     readTime: '5 min read',
     summary: 'Discover how slow curd-to-butter churning preserves fat-soluble vitamins (A, D, E, K), CLA, and short-chain butyric acid while industrial cream heating destroys vital micronutrients.',
-    image: '/assets/brand/sachi-kheti-logo-full.jpg',
+    imageUrl: '/assets/brand/sachi-kheti-logo-full.jpg',
     content: `
       <h3>The Heritage of True Vedic Bilona Churning</h3>
       <p>In modern supermarket dairy aisles, over 95% of commercial "desi ghee" is actually factory-processed butter oil manufactured by boiling leftover dairy cream at high temperatures using chemical emulsifiers and artificial flavor enhancers. This shortcut destroys delicate conjugated linoleic acid (CLA) and enzymes.</p>
@@ -33,10 +34,10 @@ const BLOG_POSTS = [
     slug: 'regenerative-agriculture-vermicompost',
     category: 'Organic Soil Health',
     author: 'Virpal Kaur (Head of Operations)',
-    date: 'November 10, 2026',
+    publishedDate: 'November 10, 2026',
     readTime: '4 min read',
     summary: 'Decades of synthetic urea and chemical pesticides have hardened North Indian soils. Learn how Eisenia fetida vermicompost revitalizes microbial biodiversity and moisture retention.',
-    image: '/assets/brand/sachi-kheti-emblem.jpg',
+    imageUrl: '/assets/brand/sachi-kheti-emblem.jpg',
     content: `
       <h3>Reviving India's Soil from the Root Up</h3>
       <p>Continuous overuse of NPK chemical fertilizers has lowered soil organic carbon (SOC) levels in Punjab and Haryana to dangerous lows under 0.4%. Soil that cannot breathe cannot support nutrient-dense crops.</p>
@@ -56,10 +57,10 @@ const BLOG_POSTS = [
     slug: 'direct-to-farmer-prosperity-lfpc',
     category: 'Cooperative Movement',
     author: 'Harinder Singh Dhillon (Marketing & Sales)',
-    date: 'November 04, 2026',
+    publishedDate: 'November 04, 2026',
     readTime: '6 min read',
     summary: 'How collective aggregation, cold-chain infrastructure, and digital consumer distribution liberated over 400 smallholder farming families from local middleman debt cycles.',
-    image: '/assets/brand/sachi-kheti-logo-full.jpg',
+    imageUrl: '/assets/brand/sachi-kheti-logo-full.jpg',
     content: `
       <h3>Breaking the Cycle of Middleman Exploitation</h3>
       <p>Historically, an Indian farmer receives barely 25 to 30 paise out of every rupee spent by urban households on dairy and produce. The rest is captured by layers of commission agents, storage speculators, and branding conglomerates.</p>
@@ -73,10 +74,10 @@ const BLOG_POSTS = [
     slug: 'cold-pressed-mustard-oil-benefits',
     category: 'Healthy Fats',
     author: 'Malkit Singh (Procurement Head)',
-    date: 'October 28, 2026',
+    publishedDate: 'October 28, 2026',
     readTime: '4 min read',
     summary: 'Industrial refined oils use hexane solvents and 200°C bleaching that destroy cardiac health. Why traditional slow wooden-press kachi ghani oil is India’s healthiest cooking medium.',
-    image: '/assets/brand/sachi-kheti-emblem.jpg',
+    imageUrl: '/assets/brand/sachi-kheti-emblem.jpg',
     content: `
       <h3>The Truth About Industrial Solvent Extraction</h3>
       <p>Refined cooking oils are produced through petroleum-based hexane chemical baths, followed by high-heat deodorization and chemical degumming that strips all natural nutrients and introduces trans-fats.</p>
@@ -92,10 +93,31 @@ const BLOG_POSTS = [
 ];
 
 export default function BlogsPage({ onExploreClick }) {
+  const [posts, setPosts] = useState(BLOG_POSTS);
   const [activeArticle, setActiveArticle] = useState(null);
+
+  const fetchBlogs = () => {
+    fetch('/api/blogs')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+          setPosts(data.data);
+        }
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    fetchBlogs();
+
+    const socket = getSocket();
+    if (!socket) return;
+
+    socket.on('blogs:updated', fetchBlogs);
+    return () => {
+      socket.off('blogs:updated', fetchBlogs);
+    };
   }, []);
 
   return (
@@ -119,39 +141,55 @@ export default function BlogsPage({ onExploreClick }) {
       <section className="blogs-content-section">
         <div className="container">
           <div className="blogs-grid">
-            {BLOG_POSTS.map((post) => (
-              <article key={post.id} className="card-glass blog-card">
-                <div className="blog-card-header">
-                  <span className="blog-category-badge">{post.category}</span>
-                  <div className="blog-meta-time">
-                    <Clock size={13} />
-                    <span>{post.readTime}</span>
-                  </div>
-                </div>
+            {posts.map((post) => {
+              const coverImg = post.imageUrl || post.image;
+              const displayDate = post.publishedDate || post.date;
 
-                <h2 className="blog-card-title">{post.title}</h2>
-                <p className="blog-card-summary">{post.summary}</p>
+              return (
+                <article key={post.id} className="card-glass blog-card">
+                  {coverImg && (
+                    <div style={{ marginBottom: '14px', borderRadius: '10px', overflow: 'hidden', height: '165px', background: '#F3F4F6' }}>
+                      <img
+                        src={coverImg}
+                        alt={post.title}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        loading="lazy"
+                      />
+                    </div>
+                  )}
 
-                <div className="blog-card-footer">
-                  <div className="blog-author-info">
-                    <User size={14} color="#15733E" />
-                    <span>{post.author}</span>
+                  <div className="blog-card-header">
+                    <span className="blog-category-badge">{post.category}</span>
+                    <div className="blog-meta-time">
+                      <Clock size={13} />
+                      <span>{post.readTime}</span>
+                    </div>
                   </div>
-                  <div className="blog-date-info">
-                    <Calendar size={13} color="#7A8B80" />
-                    <span>{post.date}</span>
-                  </div>
-                </div>
 
-                <button
-                  onClick={() => setActiveArticle(post)}
-                  className="btn btn-secondary btn-sm blog-read-btn"
-                >
-                  <span>Read Full Article</span>
-                  <ArrowRight size={15} />
-                </button>
-              </article>
-            ))}
+                  <h2 className="blog-card-title">{post.title}</h2>
+                  <p className="blog-card-summary">{post.summary}</p>
+
+                  <div className="blog-card-footer">
+                    <div className="blog-author-info">
+                      <User size={14} color="#15733E" />
+                      <span>{post.author}</span>
+                    </div>
+                    <div className="blog-date-info">
+                      <Calendar size={13} color="#7A8B80" />
+                      <span>{displayDate}</span>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => setActiveArticle(post)}
+                    className="btn btn-secondary btn-sm blog-read-btn"
+                  >
+                    <span>Read Full Article</span>
+                    <ArrowRight size={15} />
+                  </button>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -171,12 +209,22 @@ export default function BlogsPage({ onExploreClick }) {
               </button>
             </div>
 
+            {(activeArticle.imageUrl || activeArticle.image) && (
+              <div style={{ margin: '12px 0 16px', borderRadius: '12px', overflow: 'hidden', maxHeight: '240px' }}>
+                <img
+                  src={activeArticle.imageUrl || activeArticle.image}
+                  alt={activeArticle.title}
+                  style={{ width: '100%', height: '240px', objectFit: 'cover', display: 'block' }}
+                />
+              </div>
+            )}
+
             <h2 className="blog-modal-title">{activeArticle.title}</h2>
 
             <div className="blog-modal-meta">
               <span>By {activeArticle.author}</span>
               <span>•</span>
-              <span>{activeArticle.date}</span>
+              <span>{activeArticle.publishedDate || activeArticle.date}</span>
               <span>•</span>
               <span>{activeArticle.readTime}</span>
             </div>

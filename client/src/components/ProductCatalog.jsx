@@ -23,7 +23,7 @@ export default function ProductCatalog({
     fetch('/api/categories')
       .then((res) => res.json())
       .then((data) => {
-        if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+        if (data.success && Array.isArray(data.data)) {
           const apiCats = data.data.map((c) => ({
             id: c.slug,
             label: c.name,
@@ -288,39 +288,33 @@ export default function ProductCatalog({
                       loading="lazy"
                     />
 
-                    {product.featured && (
-                      <span className="product-card-tag badge-gold">Featured</span>
-                    )}
+                    <div className="product-card-tags">
+                      {product.featured && (
+                        <span className="product-card-tag badge-gold">Featured</span>
+                      )}
 
-                    {isBoth && (
-                      <span
-                        className="product-card-tag"
-                        style={{
-                          background: '#0284C7',
-                          color: '#fff',
-                          left: product.featured ? '86px' : '10px',
-                        }}
-                      >
-                        Rent & Sale
-                      </span>
-                    )}
+                      {isBoth && (
+                        <span
+                          className="product-card-tag"
+                          style={{ background: '#0284C7', color: '#fff' }}
+                        >
+                          Rent & Sale
+                        </span>
+                      )}
 
-                    {!isBoth && isRental && (
-                      <span
-                        className="product-card-tag"
-                        style={{
-                          background: '#7C3AED',
-                          color: '#fff',
-                          left: product.featured ? '86px' : '10px',
-                        }}
-                      >
-                        For Rent
-                      </span>
-                    )}
+                      {!isBoth && isRental && (
+                        <span
+                          className="product-card-tag"
+                          style={{ background: '#7C3AED', color: '#fff' }}
+                        >
+                          For Rent
+                        </span>
+                      )}
 
-                    {!product.inStock && (
-                      <span className="product-card-tag badge-out-of-stock">Sold Out</span>
-                    )}
+                      {!product.inStock && (
+                        <span className="product-card-tag badge-out-of-stock">Sold Out</span>
+                      )}
+                    </div>
                   </div>
 
                 {/* Product Content */}

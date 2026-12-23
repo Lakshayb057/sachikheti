@@ -124,34 +124,34 @@ export function generateInvoicePDF(billData, billDesign = {}) {
       doc.rect(leftColX, topY, colWidth, 74).strokeColor(borderColor).lineWidth(1).stroke();
       doc.rect(leftColX, topY, colWidth, 18).fill(lightGray);
       doc.fillColor(darkColor).font('Helvetica-Bold').fontSize(8.5)
-        .text('INVOICE / BILL DETAILS', leftColX + 8, topY + 5);
+        .text('INVOICE / BILL DETAILS', leftColX + 8, topY + 5, { width: colWidth - 16 });
 
       const billDate = billData.date ? new Date(billData.date) : new Date();
       doc.fillColor(darkColor).font('Helvetica-Bold').fontSize(8.5)
         .text('Bill / Invoice #:', leftColX + 8, topY + 24)
-        .font('Helvetica').text(billData.orderNumber || 'SK-BILL-PENDING', leftColX + 85, topY + 24)
+        .font('Helvetica').text(billData.orderNumber || 'SK-BILL-PENDING', leftColX + 85, topY + 24, { width: colWidth - 92, height: 11, ellipsis: true })
         .font('Helvetica-Bold').text('Date & Time:', leftColX + 8, topY + 36)
-        .font('Helvetica').text(billDate.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }), leftColX + 85, topY + 36)
+        .font('Helvetica').text(billDate.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }), leftColX + 85, topY + 36, { width: colWidth - 92, height: 11, ellipsis: true })
         .font('Helvetica-Bold').text('Payment Mode:', leftColX + 8, topY + 48)
-        .font('Helvetica').text(`${billData.paymentMethod || 'CASH'} (${(billData.paymentStatus || 'PAID').toUpperCase()})`, leftColX + 85, topY + 48)
+        .font('Helvetica').text(`${billData.paymentMethod || 'CASH'} (${(billData.paymentStatus || 'PAID').toUpperCase()})`, leftColX + 85, topY + 48, { width: colWidth - 92, height: 11, ellipsis: true })
         .font('Helvetica-Bold').text('Order Status:', leftColX + 8, topY + 60)
-        .font('Helvetica').text(billData.orderStatus || 'CONFIRMED', leftColX + 85, topY + 60);
+        .font('Helvetica').text(billData.orderStatus || 'CONFIRMED', leftColX + 85, topY + 60, { width: colWidth - 92, height: 11, ellipsis: true });
 
       // Right Box: Customer / Hirer Details
       doc.rect(rightColX, topY, colWidth, 74).strokeColor(borderColor).lineWidth(1).stroke();
       doc.rect(rightColX, topY, colWidth, 18).fill(lightGray);
       doc.fillColor(darkColor).font('Helvetica-Bold').fontSize(8.5)
-        .text(isRental ? 'HIRER / FARMER DETAILS' : 'BILLED TO (CUSTOMER)', rightColX + 8, topY + 5);
+        .text(isRental ? 'HIRER / FARMER DETAILS' : 'BILLED TO (CUSTOMER)', rightColX + 8, topY + 5, { width: colWidth - 16 });
 
       doc.fillColor(darkColor).font('Helvetica-Bold').fontSize(8.5)
         .text('Farmer Name:', rightColX + 8, topY + 24)
-        .font('Helvetica').text(billData.customerName || 'Direct Store Customer', rightColX + 80, topY + 24)
+        .font('Helvetica').text(billData.customerName || 'Direct Store Customer', rightColX + 80, topY + 24, { width: colWidth - 88, height: 11, ellipsis: true })
         .font('Helvetica-Bold').text('Phone / Mobile:', rightColX + 8, topY + 36)
-        .font('Helvetica').text(billData.customerPhone || 'Not specified', rightColX + 80, topY + 36)
+        .font('Helvetica').text(billData.customerPhone || 'Not specified', rightColX + 80, topY + 36, { width: colWidth - 88, height: 11, ellipsis: true })
         .font('Helvetica-Bold').text('Farm Location:', rightColX + 8, topY + 48)
-        .font('Helvetica').text(`${billData.address || 'Store Direct'}, ${billData.city || 'Fatehabad'}`, rightColX + 80, topY + 48)
+        .font('Helvetica').text(`${billData.address || 'Store Direct'}, ${billData.city || 'Fatehabad'}`, rightColX + 80, topY + 48, { width: colWidth - 88, height: 11, ellipsis: true })
         .font('Helvetica-Bold').text('Pincode / Dist:', rightColX + 8, topY + 60)
-        .font('Helvetica').text(billData.pincode || '125050 (Haryana)', rightColX + 80, topY + 60);
+        .font('Helvetica').text(billData.pincode || '125050 (Haryana)', rightColX + 80, topY + 60, { width: colWidth - 88, height: 11, ellipsis: true });
 
       topY += 84;
 
@@ -163,26 +163,26 @@ export function generateInvoicePDF(billData, billDesign = {}) {
         const tenureText = rental.tenure || billDesign.defaultRentalTenure || '1 Acre / As agreed';
         const penaltyText = rental.penaltyRate || `Rs. ${billDesign.defaultPenaltyPerHour || 250} per extra hour / Rs. ${billDesign.defaultPenaltyPerAcre || 500} per extra acre`;
         const gracePeriod = rental.gracePeriod || billDesign.defaultGracePeriod || '1 Hour';
-        const operatorText = rental.operatorIncluded ? 'Yes (LFPC Certified Operator Provided)' : 'Self-Operated by Hirer (Standard Operational Guidelines Apply)';
+        const operatorText = rental.operatorIncluded ? 'Yes (LFPC Certified)' : 'Self-Operated by Hirer';
 
         doc.rect(margin, topY, contentWidth, 76).strokeColor(amberColor).lineWidth(1).stroke();
         doc.rect(margin, topY, contentWidth, 18).fill('#FEF3C7');
         doc.fillColor('#92400E').font('Helvetica-Bold').fontSize(8.5)
-          .text('🚜 MACHINERY RENTAL TENURE, SCHEDULE & OVERDUE PENALTY TERMS', margin + 8, topY + 5);
+          .text('MACHINERY RENTAL TENURE, SCHEDULE & OVERDUE PENALTY TERMS', margin + 8, topY + 5, { width: contentWidth - 16 });
 
         doc.fillColor(darkColor).font('Helvetica-Bold').fontSize(8)
           .text('Allocated Tenure / Capacity:', margin + 8, topY + 24)
-          .font('Helvetica').text(tenureText, margin + 140, topY + 24)
-          .font('Helvetica-Bold').text('Operator / Driver:', margin + 280, topY + 24)
-          .font('Helvetica').text(operatorText, margin + 370, topY + 24);
+          .font('Helvetica').text(tenureText, margin + 135, topY + 24, { width: 135, height: 11, ellipsis: true })
+          .font('Helvetica-Bold').text('Operator / Driver:', margin + 278, topY + 24)
+          .font('Helvetica').text(operatorText, margin + 362, topY + 24, { width: contentWidth - 368, height: 11, ellipsis: true });
 
         const dispatchDateStr = rental.startDate ? new Date(rental.startDate).toLocaleString('en-IN') : 'At Delivery / Dispatch';
-        const returnDateStr = rental.returnDate ? new Date(rental.returnDate).toLocaleString('en-IN') : 'Upon Completion of Agreed Tenure';
+        const returnDateStr = rental.returnDate ? new Date(rental.returnDate).toLocaleString('en-IN') : 'Upon Completion';
 
         doc.font('Helvetica-Bold').text('Dispatch / Start Time:', margin + 8, topY + 36)
-          .font('Helvetica').text(dispatchDateStr, margin + 140, topY + 36)
-          .font('Helvetica-Bold').text('Scheduled Return:', margin + 280, topY + 36)
-          .font('Helvetica').text(returnDateStr, margin + 370, topY + 36);
+          .font('Helvetica').text(dispatchDateStr, margin + 135, topY + 36, { width: 135, height: 11, ellipsis: true })
+          .font('Helvetica-Bold').text('Scheduled Return:', margin + 278, topY + 36)
+          .font('Helvetica').text(returnDateStr, margin + 362, topY + 36, { width: contentWidth - 368, height: 11, ellipsis: true });
 
         // Highlighted Overdue Penalty Line
         doc.rect(margin + 4, topY + 48, contentWidth - 8, 22).fill('#FFFBEB');
@@ -232,12 +232,12 @@ export function generateInvoicePDF(billData, billDesign = {}) {
         const typeBadge = isItemRental ? 'Rental Tool' : 'Farm Produce';
 
         doc.fillColor(darkColor).font('Helvetica').fontSize(8)
-          .text(String(index + 1), tableX + 4, topY + 6, { width: colNo, align: 'center' })
-          .font('Helvetica-Bold').text(item.title || 'Product', tableX + colNo + 4, topY + 6, { width: colDesc, lineBreak: false })
-          .font('Helvetica').fontSize(7.5).text(typeBadge, tableX + colNo + colDesc + 4, topY + 6, { width: colType })
-          .text(`${item.quantity} ${item.unit || ''}`, tableX + colNo + colDesc + colType + 4, topY + 6, { width: colQty, align: 'center' })
-          .text(`Rs. ${Number(item.price || 0).toLocaleString('en-IN')}`, tableX + colNo + colDesc + colType + colQty + 4, topY + 6, { width: colRate, align: 'right' })
-          .font('Helvetica-Bold').text(`Rs. ${itemTotal.toLocaleString('en-IN')}`, tableX + colNo + colDesc + colType + colQty + colRate + 4, topY + 6, { width: colTotal - 8, align: 'right' });
+          .text(String(index + 1), tableX + 4, topY + 6, { width: colNo - 4, align: 'center', height: 12 })
+          .font('Helvetica-Bold').text(item.title || 'Product', tableX + colNo + 4, topY + 6, { width: colDesc - 6, height: 12, ellipsis: true })
+          .font('Helvetica').fontSize(7.5).text(typeBadge, tableX + colNo + colDesc + 4, topY + 6, { width: colType - 6, height: 12, ellipsis: true })
+          .text(`${item.quantity} ${item.unit || ''}`, tableX + colNo + colDesc + colType + 4, topY + 6, { width: colQty - 6, align: 'center', height: 12, ellipsis: true })
+          .text(`Rs. ${Number(item.price || 0).toLocaleString('en-IN')}`, tableX + colNo + colDesc + colType + colQty + 4, topY + 6, { width: colRate - 6, align: 'right', height: 12, ellipsis: true })
+          .font('Helvetica-Bold').text(`Rs. ${itemTotal.toLocaleString('en-IN')}`, tableX + colNo + colDesc + colType + colQty + colRate + 4, topY + 6, { width: colTotal - 8, align: 'right', height: 12, ellipsis: true });
 
         topY += rowHeight;
       });
@@ -291,7 +291,7 @@ export function generateInvoicePDF(billData, billDesign = {}) {
       doc.font('Helvetica').fontSize(7.5).fillColor(grayColor)
         .text(`Payment Mode: ${billData.paymentMethod || 'CASH'}`, notesX + 8, topY + 22)
         .text(`Payment Status: ${(billData.paymentStatus || 'PAID').toUpperCase()} (Settled in SachiKheti DB)`, notesX + 8, topY + 34)
-        .text(billData.notes ? `Admin Remarks: ${billData.notes}` : 'Certified authentic agricultural produce & tractor hiring from Lamma Farmer Producer Co. Ltd.', notesX + 8, topY + 46, { width: notesWidth - 16 });
+        .text(billData.notes ? `Admin Remarks: ${billData.notes}` : 'Certified authentic agricultural produce & tractor hiring from Lamma Farmer Producer Co. Ltd.', notesX + 8, topY + 46, { width: notesWidth - 16, height: 28, ellipsis: true });
 
       topY += 92;
 

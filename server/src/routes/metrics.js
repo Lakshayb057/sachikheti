@@ -94,12 +94,19 @@ export async function calculateLiveMetrics() {
     try {
       const items = typeof o.items === 'string' ? JSON.parse(o.items) : o.items;
       (items || []).forEach(item => {
-        const prod = products.find(p => p.id === item.productId || p.title === item.title);
-        const catId = prod?.categoryId || (categories.length > 0 ? categories[0].id : null);
-        if (catId && categorySalesMap[catId]) {
-          categorySalesMap[catId].sales += (item.price || 0) * (item.quantity || 1);
-          categorySalesMap[catId].units += (item.quantity || 1);
+        const prod = products.find(p => p.id === item.productId || p.id === item.id || p.title === item.title);
+        const catId = prod?.categoryId && categorySalesMap[prod.categoryId] ? prod.categoryId : 'uncategorized';
+        if (catId === 'uncategorized' && !categorySalesMap.uncategorized) {
+          categorySalesMap.uncategorized = {
+            id: 'uncategorized',
+            name: 'Other / Custom Items',
+            sales: 0,
+            units: 0,
+            productCount: 0,
+          };
         }
+        categorySalesMap[catId].sales += (item.price || 0) * (item.quantity || 1);
+        categorySalesMap[catId].units += (item.quantity || 1);
       });
     } catch (e) {}
   });

@@ -9,34 +9,9 @@ const BRAND_NAMES = [
   { text: 'सच्ची खेती', lang: 'हिन्दी', className: 'font-hindi' },
 ];
 
-const DEFAULT_CATEGORIES = [
-  { slug: 'produce', name: 'Produce & Oils', icon: '🌻', sub: 'Cold-pressed oils & raw forest honey' },
-  { slug: 'machinery', name: 'Machinery', icon: '🚜', sub: 'Rotavators, sprayers & farm implements' },
-  { slug: 'dairy', name: 'Pure Dairy', icon: '🥛', sub: 'Vedic Bilona A2 cow ghee & fresh makkhan' },
-  { slug: 'manure', name: 'Organic Manure', icon: '🌱', sub: 'Bio-enriched vermicompost & soil health' },
-  { slug: 'sweets', name: 'Desi Sweets', icon: '🍯', sub: 'Pure desi ghee atta pinnis & treats' },
-];
-
-const PREFERRED_CATEGORY_ORDER = ['produce', 'machinery', 'dairy', 'manure', 'sweets'];
-
 const formatNavCategory = (name) => {
   if (!name) return '';
-  if (name.includes('Produce') || name.includes('Honey') || name.includes('Oil')) return 'Produce & Oils';
-  if (name.includes('Machinery')) return 'Machinery';
-  if (name.includes('Dairy')) return 'Pure Dairy';
-  if (name.includes('Manure') || name.includes('Fertilizer')) return 'Organic Manure';
-  if (name.includes('Sweets') || name.includes('Pinni')) return 'Desi Sweets';
-  return name.length > 15 ? name.substring(0, 14) + '…' : name;
-};
-
-const getCategoryIcon = (slug) => {
-  const match = DEFAULT_CATEGORIES.find((c) => c.slug === slug);
-  return match ? match.icon : '🌾';
-};
-
-const getCategorySub = (slug) => {
-  const match = DEFAULT_CATEGORIES.find((c) => c.slug === slug);
-  return match ? match.sub : 'Direct from LFPC farmers';
+  return name.length > 22 ? name.substring(0, 21) + '…' : name;
 };
 
 export default function Navbar({
@@ -50,7 +25,7 @@ export default function Navbar({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [currentBrandIndex, setCurrentBrandIndex] = useState(0);
-  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
+  const [categories, setCategories] = useState([]);
   const [isScrolled, setIsScrolled] = useState(false);
   const dropdownTimerRef = useRef(null);
 
@@ -68,7 +43,7 @@ export default function Navbar({
     fetch('/api/categories')
       .then((res) => res.json())
       .then((data) => {
-        if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+        if (data.success && Array.isArray(data.data)) {
           const apiList = data.data.map((c) => ({
             id: c.id,
             slug: c.slug,

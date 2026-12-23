@@ -17,7 +17,9 @@ import uploadRouter from './routes/upload.js';
 import metricsRouter from './routes/metrics.js';
 import whatsappRouter from './routes/whatsapp.js';
 import settingsRouter, { initStoreSettings } from './routes/settings.js';
-import { setWhatsAppIO } from './lib/whatsapp.js';
+import leadersRouter from './routes/leaders.js';
+import blogsRouter from './routes/blogs.js';
+import { setWhatsAppIO, resumeWhatsAppIfSaved } from './lib/whatsapp.js';
 
 dotenv.config();
 
@@ -74,6 +76,8 @@ app.use('/api/upload', uploadRouter);
 app.use('/api/admin/metrics', metricsRouter);
 app.use('/api/whatsapp', whatsappRouter);
 app.use('/api/settings', settingsRouter);
+app.use('/api/leaders', leadersRouter);
+app.use('/api/blogs', blogsRouter);
 
 // Health check endpoint (with MongoDB Atlas ping verification)
 app.get('/api/health', async (req, res) => {
@@ -123,11 +127,12 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Initialize MongoDB connection & store settings on startup
+// Initialize MongoDB connection, store settings & saved WhatsApp session on startup
 prisma.$connect()
-  .then(() => {
+  .then(async () => {
     console.log('🍃 Connected to MongoDB Atlas database.');
-    return initStoreSettings();
+    await initStoreSettings();
+    await resumeWhatsAppIfSaved();
   })
   .catch((err) => {
     console.error('⚠️ Initial MongoDB connection warning:', err.message);

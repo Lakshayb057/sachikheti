@@ -102,6 +102,8 @@ export default function AdminPortalPage({ onNavigateHome }) {
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [leaders, setLeaders] = useState([]);
+  const [blogs, setBlogs] = useState([]);
   const [banner, setBanner] = useState({ id: 'welcome-banner-1', title: '', message: '', isActive: true });
   const [loadingData, setLoadingData] = useState(false);
   const [actionSuccess, setActionSuccess] = useState('');
@@ -179,8 +181,44 @@ export default function AdminPortalPage({ onNavigateHome }) {
   });
 
   // Settings & WhatsApp Baileys Integration state
-  const [settingsSubTab, setSettingsSubTab] = useState('ribbon'); // 'ribbon', 'whatsapp', 'bill'
+  const [settingsSubTab, setSettingsSubTab] = useState('ribbon'); // 'ribbon', 'whatsapp', 'bill', 'payments', 'leaders', 'blogs'
   const [whatsappStatus, setWhatsappStatus] = useState({ status: 'DISCONNECTED', qr: null, user: null });
+
+  // Leaders Management state (/leaders)
+  const [showLeaderModal, setShowLeaderModal] = useState(false);
+  const [editingLeader, setEditingLeader] = useState(null);
+  const [savingLeader, setSavingLeader] = useState(false);
+  const [uploadingLeaderImg, setUploadingLeaderImg] = useState(false);
+  const [leaderUploadStatus, setLeaderUploadStatus] = useState('');
+  const [leaderForm, setLeaderForm] = useState({
+    name: '',
+    designation: '',
+    company: 'Lamma Farmer Producer Co. Ltd.',
+    badge: '',
+    description: '',
+    imageUrl: '',
+    displayOrder: 0,
+    isActive: true,
+  });
+
+  // Blogs Management state (/blogs)
+  const [showBlogModal, setShowBlogModal] = useState(false);
+  const [editingBlog, setEditingBlog] = useState(null);
+  const [savingBlog, setSavingBlog] = useState(false);
+  const [uploadingBlogImg, setUploadingBlogImg] = useState(false);
+  const [blogUploadStatus, setBlogUploadStatus] = useState('');
+  const [blogForm, setBlogForm] = useState({
+    title: '',
+    slug: '',
+    category: 'Vedic Dairy',
+    author: 'Paramjit Singh (Managing Director)',
+    publishedDate: '',
+    readTime: '4 min read',
+    summary: '',
+    content: '',
+    imageUrl: '',
+    isPublished: true,
+  });
   const [loadingWhatsApp, setLoadingWhatsApp] = useState(false);
   const [syncingWhatsApp, setSyncingWhatsApp] = useState(false);
   const [resettingWhatsApp, setResettingWhatsApp] = useState(false);
@@ -322,7 +360,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
       setLoadingData(true);
       const headers = { Authorization: `Bearer ${token}` };
 
-      const [ordersRes, productsRes, categoriesRes, bannersRes, metricsRes, waRes, billDesignRes, gatewayRes] = await Promise.all([
+      const [ordersRes, productsRes, categoriesRes, bannersRes, metricsRes, waRes, billDesignRes, gatewayRes, leadersRes, blogsRes] = await Promise.all([
         fetch('/api/orders', { headers }).then(r => r.json()).catch(() => ({ data: [] })),
         fetch('/api/products').then(r => r.json()).catch(() => ({ data: [] })),
         fetch('/api/categories').then(r => r.json()).catch(() => ({ data: [] })),
@@ -331,11 +369,15 @@ export default function AdminPortalPage({ onNavigateHome }) {
         fetch('/api/whatsapp/status').then(r => r.json()).catch(() => null),
         fetch('/api/settings/bill-design').then(r => r.json()).catch(() => null),
         fetch('/api/settings/payment-gateway').then(r => r.json()).catch(() => null),
+        fetch('/api/leaders?all=true').then(r => r.json()).catch(() => ({ data: [] })),
+        fetch('/api/blogs?all=true').then(r => r.json()).catch(() => ({ data: [] })),
       ]);
 
       if (ordersRes.success) setOrders(ordersRes.data || []);
       if (productsRes.success) setProducts(productsRes.data || []);
       if (categoriesRes.success) setCategories(categoriesRes.data || []);
+      if (leadersRes?.success) setLeaders(leadersRes.data || []);
+      if (blogsRes?.success) setBlogs(blogsRes.data || []);
       if (bannersRes.success && bannersRes.data && bannersRes.data.length > 0) {
         setBanner(bannersRes.data[0]);
       }
@@ -435,6 +477,8 @@ export default function AdminPortalPage({ onNavigateHome }) {
     socket.on('catalogs:updated', handleGenericRefresh);
     socket.on('products:updated', handleGenericRefresh);
     socket.on('banners:updated', handleGenericRefresh);
+    socket.on('leaders:updated', handleGenericRefresh);
+    socket.on('blogs:updated', handleGenericRefresh);
     socket.on('whatsapp:status', handleWhatsAppRealtime);
     socket.on('settings:bill-design-updated', handleBillDesignRealtime);
     socket.on('settings:payment-gateway-updated', handleGatewayRealtime);
@@ -448,6 +492,8 @@ export default function AdminPortalPage({ onNavigateHome }) {
       socket.off('catalogs:updated', handleGenericRefresh);
       socket.off('products:updated', handleGenericRefresh);
       socket.off('banners:updated', handleGenericRefresh);
+      socket.off('leaders:updated', handleGenericRefresh);
+      socket.off('blogs:updated', handleGenericRefresh);
       socket.off('whatsapp:status', handleWhatsAppRealtime);
       socket.off('settings:bill-design-updated', handleBillDesignRealtime);
       socket.off('settings:payment-gateway-updated', handleGatewayRealtime);
@@ -1905,6 +1951,225 @@ export default function AdminPortalPage({ onNavigateHome }) {
     }
   };
 
+  // ==========================================
+  // LEADERS (/leaders) & BLOGS (/blogs) CRUD HANDLERS
+  // ==========================================
+  const openAddLeaderModal = () => {
+    setEditingLeader(null);
+    setLeaderUploadStatus('');
+    setLeaderForm({
+      name: '',
+      designation: 'DIRECTOR',
+      company: 'Lamma Farmer Producer Co. Ltd.',
+      badge: 'Board Director',
+      description: '',
+      imageUrl: '',
+      displayOrder: leaders.length + 1,
+      isActive: true,
+    });
+    setShowLeaderModal(true);
+  };
+
+  const openEditLeaderModal = (leader) => {
+    setEditingLeader(leader);
+    setLeaderUploadStatus('');
+    setLeaderForm({
+      name: leader.name || '',
+      designation: leader.designation || '',
+      company: leader.company || 'Lamma Farmer Producer Co. Ltd.',
+      badge: leader.badge || '',
+      description: leader.description || '',
+      imageUrl: leader.imageUrl || '',
+      displayOrder: leader.displayOrder ?? 0,
+      isActive: leader.isActive !== false,
+    });
+    setShowLeaderModal(true);
+  };
+
+  const handleUploadLeaderImg = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setUploadingLeaderImg(true);
+      setLeaderUploadStatus('Uploading leader photo to Supabase CDN...');
+      const res = await uploadImageToSupabase(file, 'leaders');
+      if (res.success) {
+        setLeaderForm((prev) => ({ ...prev, imageUrl: res.url }));
+        setLeaderUploadStatus(res.isLocalFallback ? '✓ Photo saved to server storage!' : '✓ Uploaded to Supabase CDN!');
+      } else {
+        setLeaderUploadStatus(`❌ ${res.error || 'Upload failed'}`);
+      }
+    } catch (err) {
+      setLeaderUploadStatus(`❌ ${err.message}`);
+    } finally {
+      setUploadingLeaderImg(false);
+    }
+  };
+
+  const handleSaveLeader = async (e) => {
+    e.preventDefault();
+    if (!leaderForm.name.trim() || !leaderForm.designation.trim()) {
+      alert('Leader name and designation are required.');
+      return;
+    }
+    setSavingLeader(true);
+    try {
+      const url = editingLeader ? `/api/leaders/${editingLeader.id}` : '/api/leaders';
+      const method = editingLeader ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(leaderForm),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setShowLeaderModal(false);
+        setActionSuccess(editingLeader ? '✓ Leader profile updated live!' : '✓ New leader added to /leaders page!');
+        setTimeout(() => setActionSuccess(''), 4000);
+        loadAllData();
+      } else {
+        alert(data.message || 'Failed to save leader');
+      }
+    } catch (err) {
+      alert('Error saving leader: ' + err.message);
+    } finally {
+      setSavingLeader(false);
+    }
+  };
+
+  const handleDeleteLeader = async (id, name) => {
+    if (!window.confirm(`Permanently remove "${name}" from /leaders?`)) return;
+    try {
+      const res = await fetch(`/api/leaders/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setActionSuccess(`✓ "${name}" removed from /leaders.`);
+        setTimeout(() => setActionSuccess(''), 4000);
+        loadAllData();
+      } else {
+        alert(data.message || 'Failed to delete leader');
+      }
+    } catch (err) {
+      alert('Error deleting leader');
+    }
+  };
+
+  const openAddBlogModal = () => {
+    setEditingBlog(null);
+    setBlogUploadStatus('');
+    setBlogForm({
+      title: '',
+      slug: '',
+      category: 'Vedic Dairy',
+      author: 'SachiKheti LFPC Team',
+      publishedDate: new Date().toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' }),
+      readTime: '4 min read',
+      summary: '',
+      content: '',
+      imageUrl: '',
+      isPublished: true,
+    });
+    setShowBlogModal(true);
+  };
+
+  const openEditBlogModal = (post) => {
+    setEditingBlog(post);
+    setBlogUploadStatus('');
+    setBlogForm({
+      title: post.title || '',
+      slug: post.slug || '',
+      category: post.category || 'Farming Wisdom',
+      author: post.author || 'SachiKheti LFPC Team',
+      publishedDate: post.publishedDate || '',
+      readTime: post.readTime || '4 min read',
+      summary: post.summary || '',
+      content: post.content || '',
+      imageUrl: post.imageUrl || '',
+      isPublished: post.isPublished !== false,
+    });
+    setShowBlogModal(true);
+  };
+
+  const handleUploadBlogImg = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setUploadingBlogImg(true);
+      setBlogUploadStatus('Uploading cover image to Supabase CDN...');
+      const res = await uploadImageToSupabase(file, 'blogs');
+      if (res.success) {
+        setBlogForm((prev) => ({ ...prev, imageUrl: res.url }));
+        setBlogUploadStatus(res.isLocalFallback ? '✓ Cover saved to server storage!' : '✓ Uploaded to Supabase CDN!');
+      } else {
+        setBlogUploadStatus(`❌ ${res.error || 'Upload failed'}`);
+      }
+    } catch (err) {
+      setBlogUploadStatus(`❌ ${err.message}`);
+    } finally {
+      setUploadingBlogImg(false);
+    }
+  };
+
+  const handleSaveBlog = async (e) => {
+    e.preventDefault();
+    if (!blogForm.title.trim() || !blogForm.summary.trim()) {
+      alert('Blog title and summary are required.');
+      return;
+    }
+    setSavingBlog(true);
+    try {
+      const url = editingBlog ? `/api/blogs/${editingBlog.id}` : '/api/blogs';
+      const method = editingBlog ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(blogForm),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setShowBlogModal(false);
+        setActionSuccess(editingBlog ? '✓ Blog article updated live!' : '✓ New blog article published on /blogs!');
+        setTimeout(() => setActionSuccess(''), 4000);
+        loadAllData();
+      } else {
+        alert(data.message || 'Failed to save blog post');
+      }
+    } catch (err) {
+      alert('Error saving blog post: ' + err.message);
+    } finally {
+      setSavingBlog(false);
+    }
+  };
+
+  const handleDeleteBlog = async (id, title) => {
+    if (!window.confirm(`Permanently delete blog post "${title}"?`)) return;
+    try {
+      const res = await fetch(`/api/blogs/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setActionSuccess(`✓ Blog post deleted.`);
+        setTimeout(() => setActionSuccess(''), 4000);
+        loadAllData();
+      } else {
+        alert(data.message || 'Failed to delete blog post');
+      }
+    } catch (err) {
+      alert('Error deleting blog post');
+    }
+  };
+
   // Helper to determine product listing type (Direct Sale, Rent, or Both)
   const getProductListingType = (product) => {
     let isForRent = false;
@@ -2212,12 +2477,19 @@ export default function AdminPortalPage({ onNavigateHome }) {
         try {
           const items = typeof o.items === 'string' ? JSON.parse(o.items) : o.items;
           (items || []).forEach(item => {
-            const prod = products.find(p => p.id === item.productId || p.title === item.title);
-            const catId = prod?.categoryId || (categories.length > 0 ? categories[0].id : null);
-            if (catId && categorySalesMap[catId]) {
-              categorySalesMap[catId].sales += (item.price || 0) * (item.quantity || 1);
-              categorySalesMap[catId].units += (item.quantity || 1);
+            const prod = products.find(p => p.id === item.productId || p.id === item.id || p.title === item.title);
+            const catId = prod?.categoryId && categorySalesMap[prod.categoryId] ? prod.categoryId : 'uncategorized';
+            if (catId === 'uncategorized' && !categorySalesMap.uncategorized) {
+              categorySalesMap.uncategorized = {
+                id: 'uncategorized',
+                name: 'Other / Custom Items',
+                sales: 0,
+                units: 0,
+                productCount: 0,
+              };
             }
+            categorySalesMap[catId].sales += (item.price || 0) * (item.quantity || 1);
+            categorySalesMap[catId].units += (item.quantity || 1);
           });
         } catch (e) { }
       });
@@ -2227,30 +2499,27 @@ export default function AdminPortalPage({ onNavigateHome }) {
 
   const maxCategorySales = serverMetrics?.maxCategorySales || Math.max(...categorySalesList.map(c => c.sales), 1);
 
-  // 3. Revenue Breakdown by Payment Method
-  const whatsappRevenue = serverMetrics?.whatsappRevenue !== undefined
-    ? serverMetrics.whatsappRevenue
-    : orders
-      .filter(o => o.paymentMethod === 'WHATSAPP' && getStatus(o) !== 'CANCELLED')
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-
-  const onlineRevenue = serverMetrics?.onlineRevenue !== undefined
-    ? serverMetrics.onlineRevenue
-    : orders
-      .filter(o => o.paymentMethod !== 'WHATSAPP' && getStatus(o) !== 'CANCELLED')
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-
-  const totalValidRevenue = (whatsappRevenue + onlineRevenue) || 1;
-  const whatsappRatio = serverMetrics?.whatsappRatio !== undefined
-    ? serverMetrics.whatsappRatio
-    : (Math.round((whatsappRevenue / totalValidRevenue) * 100) || 50);
-
-  const onlineRatio = 100 - whatsappRatio;
-
-  // Circumference for SVG Donut (r=45 => 2 * PI * 45 ≈ 282.74)
+  // 3. Revenue Breakdown by Category (Pie / Donut Chart)
+  const CATEGORY_CHART_COLORS = ['#15733E', '#D97706', '#0284C7', '#7C3AED', '#DC2626', '#0D9488', '#EA580C', '#4F46E5'];
   const donutCircumference = 282.74;
-  const whatsappDash = (whatsappRatio / 100) * donutCircumference;
-  const onlineDash = donutCircumference - whatsappDash;
+  const totalCategorySalesRevenue = categorySalesList.reduce((sum, c) => sum + (c.sales || 0), 0);
+  const sortedCategorySales = [...categorySalesList].sort((a, b) => (b.sales || 0) - (a.sales || 0));
+
+  let cumulativeDonutDash = 0;
+  const categoryPieSlices = sortedCategorySales.map((cat, idx) => {
+    const salesVal = cat.sales || 0;
+    const pct = totalCategorySalesRevenue > 0 ? Math.round((salesVal / totalCategorySalesRevenue) * 100) : 0;
+    const dash = totalCategorySalesRevenue > 0 ? (salesVal / totalCategorySalesRevenue) * donutCircumference : 0;
+    const dashOffset = -cumulativeDonutDash;
+    cumulativeDonutDash += dash;
+    return {
+      ...cat,
+      color: CATEGORY_CHART_COLORS[idx % CATEGORY_CHART_COLORS.length],
+      pct,
+      dash,
+      dashOffset,
+    };
+  });
 
   // Timeline points for Dotted Graph
   const timelinePoints = (serverMetrics?.timelinePoints && serverMetrics.timelinePoints.length > 0)
@@ -2500,25 +2769,42 @@ export default function AdminPortalPage({ onNavigateHome }) {
         </div>
       </header>
 
-      {/* Floating Action Success Alert */}
-      {actionSuccess && (
-        <div className="admin-toast-banner">
-          <CheckCircle size={18} />
-          <span>{actionSuccess}</span>
-        </div>
-      )}
+      {/* Fixed Top-Right Floating Toast Stack (No Layout Shift) */}
+      {(actionSuccess || realtimeAlert) && (
+        <div className="admin-toast-stack" role="status" aria-live="polite">
+          {actionSuccess && (
+            <div className="admin-toast-banner">
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', flex: 1, minWidth: 0 }}>
+                <CheckCircle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
+                <span style={{ wordBreak: 'break-word' }}>{actionSuccess}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActionSuccess('')}
+                aria-label="Dismiss notification"
+                style={{ background: 'none', border: 'none', color: '#065F46', cursor: 'pointer', fontSize: '1rem', lineHeight: 1, padding: '2px', flexShrink: 0 }}
+              >
+                ✕
+              </button>
+            </div>
+          )}
 
-      {/* Real-time Live Order Audio & Visual Toast */}
-      {realtimeAlert && (
-        <div className="admin-toast-banner" style={{ background: '#0A3E22', color: '#FFFFFF', border: '1px solid #15733E', boxShadow: '0 8px 24px rgba(10, 62, 34, 0.3)' }}>
-          <ShoppingBag size={18} color="#E8AF30" />
-          <span style={{ fontWeight: 600 }}>{realtimeAlert}</span>
-          <button
-            onClick={() => setRealtimeAlert(null)}
-            style={{ marginLeft: '12px', background: 'none', border: 'none', color: '#A7F3D0', cursor: 'pointer', fontSize: '1.1rem' }}
-          >
-            ✕
-          </button>
+          {realtimeAlert && (
+            <div className="admin-toast-banner" style={{ background: '#0A3E22', color: '#FFFFFF', border: '1px solid #15733E', boxShadow: '0 12px 28px rgba(10, 62, 34, 0.32)' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', flex: 1, minWidth: 0 }}>
+                <ShoppingBag size={18} color="#E8AF30" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <span style={{ fontWeight: 600, wordBreak: 'break-word' }}>{realtimeAlert}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRealtimeAlert(null)}
+                aria-label="Dismiss order alert"
+                style={{ background: 'none', border: 'none', color: '#A7F3D0', cursor: 'pointer', fontSize: '1rem', lineHeight: 1, padding: '2px', flexShrink: 0 }}
+              >
+                ✕
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -3012,54 +3298,43 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   </div>
                 </div>
 
-                {/* Right: Revenue Channel Donut & Activity Dotted Graph */}
+                {/* Right: Category Revenue Pie / Donut Chart */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                  {/* Donut Chart: Revenue Breakdown */}
                   <div className="admin-panel-card">
                     <div className="admin-panel-card-header">
                       <div>
-                        <h3 className="admin-panel-title">Revenue Channels</h3>
-                        <p className="admin-panel-sub">WhatsApp Direct Orders vs. Online / UPI</p>
+                        <h3 className="admin-panel-title">Revenue by Category</h3>
+                        <p className="admin-panel-sub">Sales distribution across product categories</p>
                       </div>
                     </div>
 
                     <div className="admin-donut-box">
-                      <div style={{ position: 'relative', width: '130px', height: '130px', flexShrink: 0 }}>
-                        <svg width="130" height="130" viewBox="0 0 130 130">
-                          {/* Background Ring */}
+                      <div style={{ position: 'relative', width: '140px', height: '140px', flexShrink: 0 }}>
+                        <svg width="140" height="140" viewBox="0 0 130 130">
                           <circle
                             cx="65"
                             cy="65"
                             r="45"
                             fill="transparent"
                             stroke="#F0F4F1"
-                            strokeWidth="16"
+                            strokeWidth="18"
                           />
-                          {/* Online Slice */}
-                          <circle
-                            cx="65"
-                            cy="65"
-                            r="45"
-                            fill="transparent"
-                            stroke="#D97706"
-                            strokeWidth="16"
-                            strokeDasharray={donutCircumference}
-                            strokeDashoffset="0"
-                            transform="rotate(-90 65 65)"
-                          />
-                          {/* WhatsApp Direct Slice */}
-                          <circle
-                            cx="65"
-                            cy="65"
-                            r="45"
-                            fill="transparent"
-                            stroke="#15733E"
-                            strokeWidth="16"
-                            strokeDasharray={`${whatsappDash} ${onlineDash}`}
-                            strokeDashoffset="0"
-                            transform="rotate(-90 65 65)"
-                            strokeLinecap="round"
-                          />
+                          {totalCategorySalesRevenue > 0 && categoryPieSlices
+                            .filter((s) => s.dash > 0)
+                            .map((slice) => (
+                              <circle
+                                key={slice.id}
+                                cx="65"
+                                cy="65"
+                                r="45"
+                                fill="transparent"
+                                stroke={slice.color}
+                                strokeWidth="18"
+                                strokeDasharray={`${slice.dash} ${donutCircumference - slice.dash}`}
+                                strokeDashoffset={slice.dashOffset}
+                                transform="rotate(-90 65 65)"
+                              />
+                            ))}
                         </svg>
                         <div style={{
                           position: 'absolute',
@@ -3071,37 +3346,35 @@ export default function AdminPortalPage({ onNavigateHome }) {
                           flexDirection: 'column',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          pointerEvents: 'none'
+                          pointerEvents: 'none',
+                          textAlign: 'center',
+                          padding: '0 10px',
                         }}>
-                          <div style={{ fontSize: '0.68rem', color: '#7A8B80', textTransform: 'uppercase', fontWeight: 700 }}>Total</div>
-                          <div style={{ fontSize: '0.86rem', fontWeight: 800, color: '#122117' }}>₹{totalRevenue.toLocaleString('en-IN')}</div>
+                          <div style={{ fontSize: '0.66rem', color: '#7A8B80', textTransform: 'uppercase', fontWeight: 700 }}>Cat. Sales</div>
+                          <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#122117' }}>₹{totalCategorySalesRevenue.toLocaleString('en-IN')}</div>
                         </div>
                       </div>
 
-                      <div className="admin-donut-legend">
-                        <div className="admin-donut-legend-item">
-                          <span className="admin-donut-legend-dot" style={{ background: '#15733E' }} />
-                          <div>
-                            <div style={{ fontWeight: 700, color: '#122117' }}>
-                              WhatsApp Orders ({whatsappRatio}%)
-                            </div>
-                            <div style={{ fontSize: '0.78rem', color: '#7A8B80' }}>
-                              ₹ {whatsappRevenue.toLocaleString('en-IN')}
-                            </div>
+                      <div className="admin-donut-legend" style={{ flex: 1, minWidth: 0 }}>
+                        {categoryPieSlices.length === 0 ? (
+                          <div style={{ fontSize: '0.82rem', color: '#7A8B80' }}>
+                            No category sales recorded yet.
                           </div>
-                        </div>
-
-                        <div className="admin-donut-legend-item">
-                          <span className="admin-donut-legend-dot" style={{ background: '#D97706' }} />
-                          <div>
-                            <div style={{ fontWeight: 700, color: '#122117' }}>
-                              Online / UPI ({onlineRatio}%)
+                        ) : (
+                          categoryPieSlices.map((slice) => (
+                            <div key={slice.id} className="admin-donut-legend-item">
+                              <span className="admin-donut-legend-dot" style={{ background: slice.color, flexShrink: 0 }} />
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontWeight: 700, color: '#122117', fontSize: '0.84rem', wordBreak: 'break-word' }}>
+                                  {slice.name} ({slice.pct}%)
+                                </div>
+                                <div style={{ fontSize: '0.76rem', color: '#7A8B80' }}>
+                                  ₹ {(slice.sales || 0).toLocaleString('en-IN')} • {slice.units || 0} units
+                                </div>
+                              </div>
                             </div>
-                            <div style={{ fontSize: '0.78rem', color: '#7A8B80' }}>
-                              ₹ {onlineRevenue.toLocaleString('en-IN')}
-                            </div>
-                          </div>
-                        </div>
+                          ))
+                        )}
                       </div>
                     </div>
                   </div>
@@ -4080,86 +4353,8 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   </div>
                 </div>
 
-                {/* 2. EXCEL RIBBON & KPI SUMMARY TILES BAR */}
+                {/* 2. SEARCH & FILTER TOOLBAR */}
                 <div className="excel-ribbon-bar">
-                  <div className="excel-kpi-tiles-grid">
-                    {/* KPI 1: Total SKUs */}
-                    <div className="excel-kpi-tile" style={{ borderLeft: '4px solid #15733E' }}>
-                      <div className="excel-kpi-formula">=COUNT(ALL_SKUS)</div>
-                      <div className="excel-kpi-value" style={{ color: '#15733E' }}>
-                        {products.length} SKUs
-                      </div>
-                      <div className="excel-kpi-subtext">Total Catalog Database</div>
-                    </div>
-
-                    {/* KPI 2: In Stock */}
-                    <div className="excel-kpi-tile" style={{ borderLeft: '4px solid #16A34A' }}>
-                      <div className="excel-kpi-formula">=SUMIF(STOCK, "IN_STOCK")</div>
-                      <div className="excel-kpi-value" style={{ color: '#16A34A' }}>
-                        {products.filter((p) => p.inStock && ((p.stockCount ?? 1) > 0)).length} Active
-                      </div>
-                      <div className="excel-kpi-subtext">Live & Available in Store</div>
-                    </div>
-
-                    {/* KPI 3: Out of Stock */}
-                    <div className="excel-kpi-tile" style={{ borderLeft: '4px solid #DC2626' }}>
-                      <div className="excel-kpi-formula">=SUMIF(STOCK, "OUT_OF_STOCK")</div>
-                      <div className="excel-kpi-value" style={{ color: '#DC2626' }}>
-                        {products.filter((p) => !p.inStock || p.stockCount === 0 || p.stockQuantity === 0).length} Depleted
-                      </div>
-                      <div className="excel-kpi-subtext">Needs Restock / Off-shelf</div>
-                    </div>
-
-                    {/* KPI 4: Rental Machinery */}
-                    <div className="excel-kpi-tile" style={{ borderLeft: '4px solid #7E22CE' }}>
-                      <div className="excel-kpi-formula">=COUNTIF(TYPE, "RENTAL")</div>
-                      <div className="excel-kpi-value" style={{ color: '#7E22CE' }}>
-                        {products.filter((p) => { const t = getProductListingType(p); return t === 'rent' || t === 'both'; }).length} Units
-                      </div>
-                      <div className="excel-kpi-subtext">🚜 Custom Hiring Machinery</div>
-                    </div>
-
-                    {/* KPI 5: Catalog Valuation */}
-                    <div className="excel-kpi-tile" style={{ borderLeft: '4px solid #0284C7' }}>
-                      <div className="excel-kpi-formula">=VALUATION(EST_STOCK)</div>
-                      <div className="excel-kpi-value" style={{ color: '#0284C7' }}>
-                        ₹{products.reduce((acc, p) => acc + ((p.price || 0) * (p.stockCount ?? (p.inStock ? 50 : 0))), 0).toLocaleString('en-IN')}
-                      </div>
-                      <div className="excel-kpi-subtext">Estimated Inventory Value</div>
-                    </div>
-                  </div>
-
-                  {/* 3. EXCEL FORMULA BAR (fx) */}
-                  <div className="excel-formula-bar-wrap">
-                    <div className="excel-formula-input-box">
-                      {/* Name Box */}
-                      <div className="excel-name-box">
-                        {selectedProductRowId
-                          ? `ROW_${products.findIndex((p) => p.id === selectedProductRowId) + 1}`
-                          : `A1:J${filteredProducts.length}`}
-                      </div>
-
-                      {/* fx badge */}
-                      <div className="excel-fx-symbol">fx</div>
-
-                      {/* Formula String Content */}
-                      <div className="excel-formula-content">
-                        {(() => {
-                          if (selectedProductRowId) {
-                            const sel = products.find((p) => p.id === selectedProductRowId);
-                            if (sel) {
-                              const t = getProductListingType(sel);
-                              const qty = sel.stockCount ?? (sel.inStock ? 50 : 0);
-                              return `=SKU("${sel.title}") | PUNJABI: "${sel.titlePunjabi || sel.title}" | PRICE: ₹${sel.price}/${sel.unit} | STOCK: ${sel.inStock && qty > 0 ? `IN_STOCK (${qty})` : 'OUT_OF_STOCK (0)'} | TYPE: ${t.toUpperCase()}`;
-                            }
-                          }
-                          const inStockCount = products.filter((p) => p.inStock && ((p.stockCount ?? 1) > 0)).length;
-                          const outStockCount = products.length - inStockCount;
-                          return `=COUNT(${products.length}_SKUs) • =SUMIF(STOCK,"IN_STOCK",${inStockCount}) • =SUMIF(STOCK,"OUT_OF_STOCK",${outStockCount}) • =VALUATION(₹${products.reduce((acc, p) => acc + ((p.price || 0) * (p.stockCount ?? (p.inStock ? 50 : 0))), 0).toLocaleString('en-IN')})`;
-                        })()}
-                      </div>
-                    </div>
-                  </div>
 
                   {/* 4. SEARCH & FILTER STRIP */}
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -4833,7 +5028,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                           <span>{new Date(o.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                         </div>
                       </div>
-                      <div style={{ textAlign: 'right' }}>
+                      <div style={{ textAlign: 'right', flex: '0 1 220px', minWidth: '170px', marginLeft: 'auto' }}>
                         <div className="admin-order-amount">₹ {o.totalAmount.toLocaleString('en-IN')}</div>
                         <span className={`badge ${o.paymentMethod === 'WHATSAPP' ? 'badge-green' : 'badge-gold'}`}>
                           {o.paymentMethod}
@@ -5018,7 +5213,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   </div>
                 </div>
 
-                {/* 2. EXCEL RIBBON TOOLBAR & KPI SUMMARY BAR */}
+                {/* 2. TOOLBAR & EXPORT ACTIONS */}
                 <div
                   style={{
                     background: '#F9FAFB',
@@ -5029,148 +5224,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     gap: '10px',
                   }}
                 >
-                  {/* KPI Mini-Summary Cells (Styled like Excel KPI Formula Tiles) */}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-                      gap: '8px',
-                    }}
-                  >
-                    {/* Card 1: Gross Sales */}
-                    <div
-                      style={{
-                        background: '#FFFFFF',
-                        border: '1px solid #D1D5DB',
-                        borderRadius: '6px',
-                        padding: '8px 12px',
-                        borderLeft: '4px solid #15733E',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#6B7280', textTransform: 'uppercase' }}>
-                        =SUM(GROSS_SALES)
-                      </div>
-                      <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#15733E', fontFamily: 'monospace' }}>
-                        ₹{historyTotalRevenue.toLocaleString('en-IN')}
-                      </div>
-                      <div style={{ fontSize: '0.68rem', color: '#4B5563' }}>
-                        {orders.length} Total Registered Bills
-                      </div>
-                    </div>
-
-                    {/* Card 2: Settled Paid */}
-                    <div
-                      style={{
-                        background: '#FFFFFF',
-                        border: '1px solid #D1D5DB',
-                        borderRadius: '6px',
-                        padding: '8px 12px',
-                        borderLeft: '4px solid #16A34A',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#6B7280', textTransform: 'uppercase' }}>
-                        =SUMIF(STATUS, "PAID")
-                      </div>
-                      <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#16A34A', fontFamily: 'monospace' }}>
-                        ₹{historyPaidRevenue.toLocaleString('en-IN')}
-                      </div>
-                      <div style={{ fontSize: '0.68rem', color: '#16A34A' }}>
-                        ✓ {orders.filter((o) => (o.paymentStatus || '').toUpperCase() === 'PAID').length} Settled Records
-                      </div>
-                    </div>
-
-                    {/* Card 3: Pending Due Khata */}
-                    <div
-                      style={{
-                        background: '#FFFFFF',
-                        border: '1px solid #D1D5DB',
-                        borderRadius: '6px',
-                        padding: '8px 12px',
-                        borderLeft: '4px solid #D97706',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#6B7280', textTransform: 'uppercase' }}>
-                        =SUMIF(STATUS, "PENDING")
-                      </div>
-                      <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#D97706', fontFamily: 'monospace' }}>
-                        ₹{historyPendingRevenue.toLocaleString('en-IN')}
-                      </div>
-                      <div style={{ fontSize: '0.68rem', color: '#D97706' }}>
-                        ⏳ {historyDueCount} Khata / Unpaid
-                      </div>
-                    </div>
-
-                  </div>
-
-                  {/* 3. EXCEL FORMULA BAR (fx) */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <div
-                      style={{
-                        flex: 1,
-                        display: 'flex',
-                        alignItems: 'center',
-                        background: '#FFFFFF',
-                        border: '1px solid #D1D5DB',
-                        borderRadius: '6px',
-                        fontSize: '0.78rem',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      {/* Name Box */}
-                      <div
-                        style={{
-                          padding: '6px 12px',
-                          background: '#F3F4F6',
-                          borderRight: '1px solid #D1D5DB',
-                          fontWeight: 800,
-                          color: '#374151',
-                          fontFamily: 'monospace',
-                          minWidth: '95px',
-                          textAlign: 'center',
-                        }}
-                      >
-                        {selectedHistoryRowId
-                          ? `ROW_${orders.findIndex((o) => o.id === selectedHistoryRowId) + 1}`
-                          : `A1:I${filteredHistory.length}`}
-                      </div>
-
-                      {/* fx symbol */}
-                      <div
-                        style={{
-                          padding: '6px 10px',
-                          borderRight: '1px solid #D1D5DB',
-                          fontWeight: 900,
-                          fontStyle: 'italic',
-                          color: '#15733E',
-                          fontFamily: 'serif',
-                        }}
-                      >
-                        fx
-                      </div>
-
-                      {/* Formula Content */}
-                      <div
-                        style={{
-                          flex: 1,
-                          padding: '6px 12px',
-                          color: '#1F2937',
-                          fontFamily: 'monospace',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {selectedOrderRecord ? (
-                          <span>
-                            <strong>SELECTED_ROW:</strong> #{selectedOrderRecord.orderNumber} | <strong>FARMER:</strong> {selectedOrderRecord.customerName} ({selectedOrderRecord.customerPhone}) | <strong>GROSS:</strong> ₹{selectedOrderRecord.totalAmount?.toLocaleString('en-IN')} | <strong>PAYMENT:</strong> {selectedOrderRecord.paymentMethod} ({selectedOrderRecord.paymentStatus})
-                          </span>
-                        ) : (
-                          <span>
-                            =SUM(F2:F{filteredHistory.length + 1}) ➔ <strong>₹{filteredHistory.reduce((s, o) => s + (o.totalAmount || 0), 0).toLocaleString('en-IN')}</strong> | =COUNT({filteredHistory.length} bills) | =SETTLED(₹{filteredHistory.filter((o) => (o.paymentStatus || '').toUpperCase() === 'PAID').reduce((s, o) => s + (o.totalAmount || 0), 0).toLocaleString('en-IN')}) | =DUE(₹{filteredHistory.filter((o) => (o.paymentStatus || '').toUpperCase() === 'PENDING').reduce((s, o) => s + (o.totalAmount || 0), 0).toLocaleString('en-IN')})
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
 
                     <button
                       type="button"
@@ -5643,7 +5697,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                                   <span>{new Date(o.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                                 </div>
                               </div>
-                              <div style={{ textAlign: 'right' }}>
+                              <div style={{ textAlign: 'right', flex: '0 1 220px', minWidth: '170px', marginLeft: 'auto' }}>
                                 <div className="admin-order-amount" style={{ color: '#15733E', fontFamily: 'monospace' }}>
                                   ₹{o.totalAmount.toLocaleString('en-IN')}
                                 </div>
@@ -5938,6 +5992,32 @@ export default function AdminPortalPage({ onNavigateHome }) {
                       Disabled
                     </span>
                   )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSettingsSubTab('leaders')}
+                  className={`btn btn-sm ${settingsSubTab === 'leaders' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '8px 16px', fontSize: '0.86rem' }}
+                >
+                  <User size={16} />
+                  <span>Leaders (/leaders)</span>
+                  <span style={{ fontSize: '0.72rem', background: '#EBF7EE', color: '#15733E', padding: '2px 8px', borderRadius: '12px', fontWeight: 800 }}>
+                    {leaders.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSettingsSubTab('blogs')}
+                  className={`btn btn-sm ${settingsSubTab === 'blogs' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '8px 16px', fontSize: '0.86rem' }}
+                >
+                  <FileText size={16} />
+                  <span>Blogs (/blogs)</span>
+                  <span style={{ fontSize: '0.72rem', background: '#EBF7EE', color: '#15733E', padding: '2px 8px', borderRadius: '12px', fontWeight: 800 }}>
+                    {blogs.length}
+                  </span>
                 </button>
               </div>
 
@@ -7030,7 +7110,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
 
                   {/* Quick Action when Disabled to Save the OFF state */}
                   {!razorpaySettings.razorpayEnabled && (
-                    <div style={{ textAlign: 'right' }}>
+                    <div style={{ textAlign: 'right', flex: '0 1 220px', minWidth: '170px', marginLeft: 'auto' }}>
                       <button
                         type="button"
                         onClick={handleSavePaymentGateway}
@@ -7045,10 +7125,472 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   )}
                 </div>
               )}
+
+              {/* SUB-TAB 5: LEADERS MANAGEMENT (/leaders) */}
+              {settingsSubTab === 'leaders' && (
+                <div>
+                  <div className="admin-panel-card" style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                    <div>
+                      <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0A3E22' }}>
+                        Board of Directors & Leaders (/leaders)
+                      </h3>
+                      <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#6B7280' }}>
+                        Create, update, reorder, or remove leaders displayed on the Home Leadership section and /leaders page. Photos upload directly to Supabase CDN & MongoDB.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openAddLeaderModal}
+                      className="btn btn-primary"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <Plus size={17} />
+                      <span>Add New Leader</span>
+                    </button>
+                  </div>
+
+                  {leaders.length === 0 ? (
+                    <div className="admin-panel-card" style={{ textAlign: 'center', padding: '40px 20px', color: '#6B7280' }}>
+                      No leaders found in MongoDB. Click <strong>Add New Leader</strong> to create one.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
+                      {leaders.map((leader) => (
+                        <div key={leader.id} className="admin-panel-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                          <div style={{ display: 'flex', gap: '14px', alignItems: 'center' }}>
+                            <img
+                              src={leader.imageUrl || '/assets/brand/sachi-kheti-emblem.jpg'}
+                              alt={leader.name}
+                              style={{ width: '68px', height: '68px', borderRadius: '12px', objectFit: 'cover', border: '1px solid #E5E7EB', flexShrink: 0 }}
+                            />
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#B46F00', textTransform: 'uppercase' }}>
+                                  #{leader.displayOrder ?? 0} • {leader.designation}
+                                </span>
+                                <span
+                                  style={{
+                                    fontSize: '0.7rem',
+                                    padding: '2px 7px',
+                                    borderRadius: '10px',
+                                    fontWeight: 700,
+                                    background: leader.isActive !== false ? '#DCFCE7' : '#F3F4F6',
+                                    color: leader.isActive !== false ? '#166534' : '#6B7280',
+                                  }}
+                                >
+                                  {leader.isActive !== false ? 'Visible' : 'Hidden'}
+                                </span>
+                              </div>
+                              <h4 style={{ margin: '4px 0 2px', fontSize: '1.05rem', fontWeight: 800, color: '#0A3E22' }}>
+                                {leader.name}
+                              </h4>
+                              <div style={{ fontSize: '0.78rem', color: '#6B7280' }}>
+                                {leader.company || 'Lamma Farmer Producer Co. Ltd.'}
+                              </div>
+                            </div>
+                          </div>
+
+                          <p style={{ margin: 0, fontSize: '0.84rem', color: '#4B5563', lineHeight: 1.5, flex: 1 }}>
+                            {leader.description}
+                          </p>
+
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '10px', borderTop: '1px solid #F3F4F6' }}>
+                            <button
+                              type="button"
+                              onClick={() => openEditLeaderModal(leader)}
+                              className="btn btn-secondary btn-sm"
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                            >
+                              <Edit size={14} />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteLeader(leader.id, leader.name)}
+                              className="btn btn-secondary btn-sm text-red"
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                            >
+                              <Trash2 size={14} />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* SUB-TAB 6: BLOGS MANAGEMENT (/blogs) */}
+              {settingsSubTab === 'blogs' && (
+                <div>
+                  <div className="admin-panel-card" style={{ marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                    <div>
+                      <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0A3E22' }}>
+                        Farming & Heritage Blogs (/blogs)
+                      </h3>
+                      <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: '#6B7280' }}>
+                        Publish, edit, or unpublish articles on /blogs. Cover photos upload to Supabase CDN and full content is saved in MongoDB.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openAddBlogModal}
+                      className="btn btn-primary"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                    >
+                      <Plus size={17} />
+                      <span>Write Blog Article</span>
+                    </button>
+                  </div>
+
+                  {blogs.length === 0 ? (
+                    <div className="admin-panel-card" style={{ textAlign: 'center', padding: '40px 20px', color: '#6B7280' }}>
+                      No blog articles found in MongoDB. Click <strong>Write Blog Article</strong> to publish one.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '16px' }}>
+                      {blogs.map((post) => (
+                        <div key={post.id} className="admin-panel-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          {post.imageUrl && (
+                            <img
+                              src={post.imageUrl}
+                              alt={post.title}
+                              style={{ width: '100%', height: '140px', objectFit: 'cover', borderRadius: '10px', border: '1px solid #E5E7EB' }}
+                            />
+                          )}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span className="badge badge-gold">{post.category}</span>
+                            <span
+                              style={{
+                                fontSize: '0.72rem',
+                                padding: '2px 8px',
+                                borderRadius: '10px',
+                                fontWeight: 700,
+                                background: post.isPublished !== false ? '#DCFCE7' : '#FEF3C7',
+                                color: post.isPublished !== false ? '#166534' : '#92400E',
+                              }}
+                            >
+                              {post.isPublished !== false ? 'Published' : 'Draft'}
+                            </span>
+                          </div>
+                          <h4 style={{ margin: '2px 0', fontSize: '1.02rem', fontWeight: 800, color: '#0A3E22', lineHeight: 1.35 }}>
+                            {post.title}
+                          </h4>
+                          <div style={{ fontSize: '0.78rem', color: '#6B7280' }}>
+                            By {post.author} • {post.publishedDate} • {post.readTime}
+                          </div>
+                          <p style={{ margin: 0, fontSize: '0.84rem', color: '#4B5563', lineHeight: 1.5, flex: 1 }}>
+                            {post.summary}
+                          </p>
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '10px', borderTop: '1px solid #F3F4F6' }}>
+                            <button
+                              type="button"
+                              onClick={() => openEditBlogModal(post)}
+                              className="btn btn-secondary btn-sm"
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                            >
+                              <Edit size={14} />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBlog(post.id, post.title)}
+                              className="btn btn-secondary btn-sm text-red"
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                            >
+                              <Trash2 size={14} />
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </main>
       </div>
+
+      {/* ==================================================== */}
+      {/* ADD / EDIT LEADER MODAL (/leaders)                   */}
+      {/* ==================================================== */}
+      {showLeaderModal && (
+        <div className="modal-overlay" style={{ zIndex: 620 }}>
+          <div className="modal-content" style={{ maxWidth: '580px', maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <div>
+                <h3 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0, color: '#0A3E22' }}>
+                  {editingLeader ? `Edit Leader: ${editingLeader.name}` : 'Add New Leader / Director'}
+                </h3>
+                <p style={{ fontSize: '0.83rem', color: '#6B7280', margin: '4px 0 0' }}>
+                  Appears on /leaders and Company Leadership section.
+                </p>
+              </div>
+              <button onClick={() => setShowLeaderModal(false)} className="modal-close-btn">
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveLeader}>
+              <div className="checkout-grid-2col">
+                <div className="form-group">
+                  <label className="form-label">Full Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={leaderForm.name}
+                    onChange={(e) => setLeaderForm({ ...leaderForm, name: e.target.value })}
+                    className="form-input"
+                    placeholder="e.g. Paramjit Singh"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Designation / Role *</label>
+                  <input
+                    type="text"
+                    required
+                    value={leaderForm.designation}
+                    onChange={(e) => setLeaderForm({ ...leaderForm, designation: e.target.value })}
+                    className="form-input"
+                    placeholder="e.g. MANAGING DIRECTOR"
+                  />
+                </div>
+              </div>
+
+              <div className="checkout-grid-2col">
+                <div className="form-group">
+                  <label className="form-label">Company / Organization</label>
+                  <input
+                    type="text"
+                    value={leaderForm.company}
+                    onChange={(e) => setLeaderForm({ ...leaderForm, company: e.target.value })}
+                    className="form-input"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Display Order</label>
+                  <input
+                    type="number"
+                    value={leaderForm.displayOrder}
+                    onChange={(e) => setLeaderForm({ ...leaderForm, displayOrder: parseInt(e.target.value, 10) || 0 })}
+                    className="form-input"
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Profile Photo (Supabase CDN Upload or URL)</label>
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px' }}>
+                  <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <UploadCloud size={15} />
+                    <span>{uploadingLeaderImg ? 'Uploading...' : 'Upload Photo (Supabase)'}</span>
+                    <input type="file" accept="image/*" onChange={handleUploadLeaderImg} style={{ display: 'none' }} disabled={uploadingLeaderImg} />
+                  </label>
+                  {leaderUploadStatus && (
+                    <span style={{ fontSize: '0.8rem', color: leaderUploadStatus.startsWith('❌') ? '#DC2626' : '#15733E', fontWeight: 600 }}>
+                      {leaderUploadStatus}
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={leaderForm.imageUrl}
+                  onChange={(e) => setLeaderForm({ ...leaderForm, imageUrl: e.target.value })}
+                  className="form-input"
+                  placeholder="https://... or /assets/directors/..."
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Bio / Role Description</label>
+                <textarea
+                  rows={3}
+                  value={leaderForm.description}
+                  onChange={(e) => setLeaderForm({ ...leaderForm, description: e.target.value })}
+                  className="form-textarea"
+                  placeholder="Responsibilities and leadership background..."
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
+                <input
+                  type="checkbox"
+                  id="leaderActive"
+                  checked={leaderForm.isActive}
+                  onChange={(e) => setLeaderForm({ ...leaderForm, isActive: e.target.checked })}
+                  style={{ width: '18px', height: '18px' }}
+                />
+                <label htmlFor="leaderActive" style={{ fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>
+                  Visible on Live Website (/leaders)
+                </label>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                <button type="button" onClick={() => setShowLeaderModal(false)} className="btn btn-secondary">
+                  Cancel
+                </button>
+                <button type="submit" disabled={savingLeader} className="btn btn-primary">
+                  {savingLeader ? 'Saving...' : editingLeader ? 'Update Leader' : 'Add Leader'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* ADD / EDIT BLOG POST MODAL (/blogs)                  */}
+      {/* ==================================================== */}
+      {showBlogModal && (
+        <div className="modal-overlay" style={{ zIndex: 620 }}>
+          <div className="modal-content" style={{ maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <div>
+                <h3 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0, color: '#0A3E22' }}>
+                  {editingBlog ? 'Edit Blog Article' : 'Write New Blog Article'}
+                </h3>
+                <p style={{ fontSize: '0.83rem', color: '#6B7280', margin: '4px 0 0' }}>
+                  Publishes directly to /blogs via MongoDB & Supabase CDN.
+                </p>
+              </div>
+              <button onClick={() => setShowBlogModal(false)} className="modal-close-btn">
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveBlog}>
+              <div className="form-group">
+                <label className="form-label">Article Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={blogForm.title}
+                  onChange={(e) => setBlogForm({ ...blogForm, title: e.target.value })}
+                  className="form-input"
+                  placeholder="e.g. Benefits of Vedic Bilona Cow Ghee"
+                />
+              </div>
+
+              <div className="checkout-grid-2col">
+                <div className="form-group">
+                  <label className="form-label">Category</label>
+                  <input
+                    type="text"
+                    value={blogForm.category}
+                    onChange={(e) => setBlogForm({ ...blogForm, category: e.target.value })}
+                    className="form-input"
+                    placeholder="e.g. Vedic Dairy"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Author</label>
+                  <input
+                    type="text"
+                    value={blogForm.author}
+                    onChange={(e) => setBlogForm({ ...blogForm, author: e.target.value })}
+                    className="form-input"
+                    placeholder="e.g. Paramjit Singh"
+                  />
+                </div>
+              </div>
+
+              <div className="checkout-grid-2col">
+                <div className="form-group">
+                  <label className="form-label">Published Date</label>
+                  <input
+                    type="text"
+                    value={blogForm.publishedDate}
+                    onChange={(e) => setBlogForm({ ...blogForm, publishedDate: e.target.value })}
+                    className="form-input"
+                    placeholder="e.g. December 23, 2026"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Read Time</label>
+                  <input
+                    type="text"
+                    value={blogForm.readTime}
+                    onChange={(e) => setBlogForm({ ...blogForm, readTime: e.target.value })}
+                    className="form-input"
+                    placeholder="e.g. 5 min read"
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Cover Image (Supabase CDN Upload or URL)</label>
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px' }}>
+                  <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <UploadCloud size={15} />
+                    <span>{uploadingBlogImg ? 'Uploading...' : 'Upload Cover (Supabase)'}</span>
+                    <input type="file" accept="image/*" onChange={handleUploadBlogImg} style={{ display: 'none' }} disabled={uploadingBlogImg} />
+                  </label>
+                  {blogUploadStatus && (
+                    <span style={{ fontSize: '0.8rem', color: blogUploadStatus.startsWith('❌') ? '#DC2626' : '#15733E', fontWeight: 600 }}>
+                      {blogUploadStatus}
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={blogForm.imageUrl}
+                  onChange={(e) => setBlogForm({ ...blogForm, imageUrl: e.target.value })}
+                  className="form-input"
+                  placeholder="https://... or /assets/brand/..."
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Short Summary *</label>
+                <textarea
+                  rows={2}
+                  required
+                  value={blogForm.summary}
+                  onChange={(e) => setBlogForm({ ...blogForm, summary: e.target.value })}
+                  className="form-textarea"
+                  placeholder="2-3 sentence preview shown on the blog card..."
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Full Article Content (HTML or Text)</label>
+                <textarea
+                  rows={6}
+                  value={blogForm.content}
+                  onChange={(e) => setBlogForm({ ...blogForm, content: e.target.value })}
+                  className="form-textarea"
+                  placeholder="<h3>Heading</h3><p>Article paragraphs...</p>"
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
+                <input
+                  type="checkbox"
+                  id="blogPublished"
+                  checked={blogForm.isPublished}
+                  onChange={(e) => setBlogForm({ ...blogForm, isPublished: e.target.checked })}
+                  style={{ width: '18px', height: '18px' }}
+                />
+                <label htmlFor="blogPublished" style={{ fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>
+                  Published on Live Site (/blogs)
+                </label>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                <button type="button" onClick={() => setShowBlogModal(false)} className="btn btn-secondary">
+                  Cancel
+                </button>
+                <button type="submit" disabled={savingBlog} className="btn btn-primary">
+                  {savingBlog ? 'Saving...' : editingBlog ? 'Update Article' : 'Publish Article'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ==================================================== */}
       {/* ADD / EDIT PRODUCT MODAL                             */}
@@ -8310,16 +8852,16 @@ export default function AdminPortalPage({ onNavigateHome }) {
               }}
             >
               {/* Company & Bill Lockup */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: `2px solid ${billDesign.accentColor}`, paddingBottom: '16px', marginBottom: '20px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', borderBottom: `2px solid ${billDesign.accentColor}`, paddingBottom: '16px', marginBottom: '20px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: '1 1 320px', minWidth: 0 }}>
                   {billDesign.showLogo && (
                     <img
                       src="/assets/brand/sachi-kheti-emblem.jpg"
                       alt="Emblem"
-                      style={{ width: '56px', height: '56px', borderRadius: '50%', objectFit: 'cover' }}
+                      style={{ width: '56px', height: '56px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
                     />
                   )}
-                  <div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
                     <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: billDesign.accentColor, margin: 0, textTransform: 'uppercase' }}>
                       {billDesign.companyName}
                     </h2>
@@ -8345,7 +8887,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     </div>
                   </div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
+                <div style={{ textAlign: 'right', flex: '0 1 220px', minWidth: '170px', marginLeft: 'auto' }}>
                   <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#1F2937', letterSpacing: '0.5px' }}>
                     {generatedInvoice.billType === 'rental'
                       ? (billDesign.rentalBillTitle || 'AGRICULTURAL MACHINERY CUSTOM HIRING AGREEMENT')
@@ -8363,7 +8905,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
               </div>
 
               {/* Billed To / Payment Status */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '16px', padding: '14px', background: '#F9FAFB', borderRadius: '10px', marginBottom: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '16px', padding: '14px', background: '#F9FAFB', borderRadius: '10px', marginBottom: '20px', wordBreak: 'break-word' }}>
                 <div>
                   <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#6B7280', textTransform: 'uppercase' }}>
                     BILLED TO:
@@ -8378,7 +8920,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     📍 {generatedInvoice.address}, {generatedInvoice.city} {generatedInvoice.pincode}
                   </div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
+                <div style={{ textAlign: 'right', flex: '0 1 220px', minWidth: '170px', marginLeft: 'auto' }}>
                   <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#6B7280', textTransform: 'uppercase' }}>
                     PAYMENT & STATUS:
                   </div>
@@ -8475,8 +9017,8 @@ export default function AdminPortalPage({ onNavigateHome }) {
               </div>
 
               {/* Signatory & Terms */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', borderTop: '1px solid #E5E7EB', paddingTop: '16px', fontSize: '0.74rem', color: '#6B7280' }}>
-                <div style={{ maxWidth: '420px', whiteSpace: 'pre-line' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px', borderTop: '1px solid #E5E7EB', paddingTop: '16px', fontSize: '0.74rem', color: '#6B7280' }}>
+                <div style={{ flex: '1 1 280px', maxWidth: '420px', whiteSpace: 'pre-line', wordBreak: 'break-word' }}>
                   {(generatedInvoice.billType === 'rental' || generatedInvoice.rentalDetails)
                     ? (billDesign.rentalTermsNotes || billDesign.termsNotes)
                     : billDesign.termsNotes}
