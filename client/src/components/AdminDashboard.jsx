@@ -380,12 +380,16 @@ export default function AdminDashboard({ onClose }) {
         }
       }
 
-      // Explicitly override with user's latest form selections
+      // Explicitly override with user's latest form selections (primitives only)
+      const safeProductType = productForm.productType === 'machinery' ? 'machinery' : 'produce';
+      const cleanBaseSpecs = Object.fromEntries(
+        Object.entries(baseSpecs).filter(([, v]) => v === null || ['string', 'number', 'boolean'].includes(typeof v))
+      );
       const specsObj = {
-        ...baseSpecs,
+        ...cleanBaseSpecs,
         isForRent: Boolean(productForm.isForRent),
         isForSale: Boolean(productForm.isForSale),
-        productType: productForm.productType,
+        productType: safeProductType,
       };
 
       if (productForm.isForRent && productForm.isForSale) {
@@ -469,23 +473,24 @@ export default function AdminDashboard({ onClose }) {
   };
 
   const openNewProductModal = (initialType = 'produce') => {
+    const resolvedType = initialType === 'machinery' ? 'machinery' : 'produce';
     setEditingProduct(null);
     setProductForm({
       title: '',
       titlePunjabi: '',
       categoryId: categories.length > 0 ? categories[0].id : '',
       price: '',
-      unit: initialType === 'machinery' ? '1 Acre' : '1 kg',
+      unit: resolvedType === 'machinery' ? '1 Acre' : '1 kg',
       imageUrl: '',
       description: '',
       inStock: true,
-      stockCount: initialType === 'machinery' ? 1 : 50,
+      stockCount: resolvedType === 'machinery' ? 1 : 50,
       featured: false,
       specs: '',
-      productType: initialType,
+      productType: resolvedType,
       isForSale: true,
-      isForRent: initialType === 'machinery',
-      workingCapacity: initialType === 'machinery' ? '1 Acre' : '',
+      isForRent: resolvedType === 'machinery',
+      workingCapacity: resolvedType === 'machinery' ? '1 Acre' : '',
       workingDuration: '',
       machineType: '',
     });
