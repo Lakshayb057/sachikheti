@@ -5242,30 +5242,78 @@ a {
 /* PRINT MEDIA STYLES FOR OFFICIAL INVOICE RECEIPTS     */
 /* ==================================================== */
 @media print {
-  body * {
-    visibility: hidden !important;
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
   }
+
+  html,
+  body,
+  #root,
+  .admin-portal-root {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #FFFFFF !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print,
+  .admin-topbar,
+  .admin-portal-topbar,
+  .admin-portal-sidebar,
+  .admin-portal-body,
+  .admin-toast-stack {
+    display: none !important;
+  }
+
+  .modal-overlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .modal-content {
+    position: static !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+
   #printable-invoice-container,
   #printable-invoice-container * {
     visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
+
   #printable-invoice-container {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
+    position: static !important;
     width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
     margin: 0 !important;
-    padding: 24px !important;
+    padding: 6px 10px !important;
     background: #FFFFFF !important;
     box-shadow: none !important;
     border: none !important;
-  }
-  .no-print,
-  .modal-overlay,
-  .admin-topbar,
-  .admin-portal-sidebar {
-    background: none !important;
-    box-shadow: none !important;
   }
 }
 
@@ -5656,5 +5704,49 @@ a {
     justify-content: space-between !important;
     box-shadow: 0 6px 20px rgba(21,115,62,0.38) !important;
     cursor: pointer !important;
+  }
+}
+
+/* ==========================================================================
+   Aligned 3D Scroll & Page-Visit Reveal Animations
+   ========================================================================== */
+.sk-3d-reveal {
+  opacity: 0;
+  transform: perspective(1100px) translate3d(0, 22px, -24px) rotateX(7deg) scale(0.985);
+  transform-origin: center top;
+  will-change: transform, opacity;
+  transition:
+    opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1) var(--sk-delay, 0ms),
+    transform 0.68s cubic-bezier(0.22, 1, 0.36, 1) var(--sk-delay, 0ms);
+}
+
+.sk-3d-reveal.sk-3d-visible {
+  opacity: 1;
+  transform: perspective(1100px) translate3d(0, 0, 0) rotateX(0deg) scale(1);
+}
+
+.hero-logo-card.sk-3d-visible {
+  transition:
+    opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1) var(--sk-delay, 0ms),
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-logo-card.sk-3d-visible:hover {
+  transform: perspective(1100px) translate3d(0, -6px, 14px) rotateX(3deg) rotateY(-3deg) scale(1.015);
+}
+
+.sk-animated-number {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-3d-reveal,
+  .sk-3d-reveal.sk-3d-visible,
+  .hero-logo-card.sk-3d-visible:hover {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }

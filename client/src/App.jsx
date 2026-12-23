@@ -1,5 +1,6 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { CartProvider, useCart } from './context/CartContext';
+import { initScroll3DAnimations } from './lib/scroll3d';
 import AnnouncementBar from './components/AnnouncementBar';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
@@ -44,6 +45,12 @@ function MainApp() {
   };
 
   const [currentPath, setCurrentPath] = useState(getInitialPath);
+  const appRootRef = useRef(null);
+
+  useEffect(() => {
+    if (currentPath === '/adminlog') return undefined;
+    return initScroll3DAnimations(appRootRef.current, currentPath);
+  }, [currentPath]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -86,7 +93,7 @@ function MainApp() {
 
   // Public E-Commerce Store
   return (
-    <div className="app-root">
+    <div className="app-root" ref={appRootRef}>
       {/* Top Promotional Announcement Ribbon */}
       <AnnouncementBar />
 

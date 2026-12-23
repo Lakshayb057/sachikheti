@@ -1,7 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { MapPin, Phone, Mail, Clock, MessageCircle, Send, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { getSocket } from '../lib/socket';
 
 export default function ContactPage() {
+  const [contact, setContact] = useState({
+    phone: '8360253372',
+    displayPhone: '+91 8360253372',
+    whatsappNumber: '8360253372',
+    email: 'support@sachikheti.com',
+    address: 'VPO Kamalpura, Near Kalgidhar Stadium Jagraon, Kamalpura, Ludhiana - 142030, Punjab',
+  });
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
@@ -13,6 +21,28 @@ export default function ContactPage() {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    fetch('/api/settings/contact')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.data) {
+          setContact((prev) => ({ ...prev, ...data.data }));
+        }
+      })
+      .catch(() => {});
+
+    const socket = getSocket();
+    if (socket) {
+      const handleContactUpdate = (updated) => {
+        if (updated) {
+          setContact((prev) => ({ ...prev, ...updated }));
+        }
+      };
+      socket.on('settings:contact-updated', handleContactUpdate);
+      return () => {
+        socket.off('settings:contact-updated', handleContactUpdate);
+      };
+    }
   }, []);
 
   const handleChange = (e) => {
@@ -24,7 +54,7 @@ export default function ContactPage() {
     const msg = encodeURIComponent(
       `Hello SachiKheti (LFPC) Team!\n\n*Direct Inquiry Form Submission:*\n- *Name:* ${formData.name}\n- *Phone:* ${formData.phone}\n- *Email:* ${formData.email || 'N/A'}\n- *Subject:* ${formData.subject}\n- *Message:* ${formData.message}`
     );
-    window.open(`https://wa.me/918360253372?text=${msg}`, '_blank');
+    window.open(`https://wa.me/91${contact.whatsappNumber || contact.phone || '8360253372'}?text=${msg}`, '_blank');
     setSubmitted(true);
   };
 
@@ -62,7 +92,7 @@ export default function ContactPage() {
                   </div>
                 </div>
                 <p className="contact-card-body">
-                  1st Floor, Aggerwal Colony, Fatehabad, Haryana, India — 125050
+                  {contact.address || 'VPO Kamalpura, Near Kalgidhar Stadium Jagraon, Kamalpura, Ludhiana - 142030, Punjab'}
                 </p>
                 <div className="contact-badge-seal">
                   <ShieldCheck size={14} color="#15733E" />
@@ -81,10 +111,12 @@ export default function ContactPage() {
                   </div>
                 </div>
                 <p className="contact-card-body">
-                  <a href="tel:+918360253372" className="contact-link">+91-8360253372</a>
+                  <a href={`tel:+91${contact.phone || '8360253372'}`} className="contact-link">
+                    +91-{contact.phone || '8360253372'}
+                  </a>
                 </p>
                 <a
-                  href="https://wa.me/918360253372?text=Hello%20SachiKheti!%20I%20have%20an%20inquiry%20regarding%20your%20products."
+                  href={`https://wa.me/91${contact.whatsappNumber || contact.phone || '8360253372'}?text=Hello%20SachiKheti!%20I%20have%20an%20inquiry%20regarding%20your%20products.`}
                   target="_blank"
                   rel="noreferrer"
                   className="btn btn-whatsapp btn-sm contact-whatsapp-btn"
@@ -105,7 +137,9 @@ export default function ContactPage() {
                   </div>
                 </div>
                 <p className="contact-card-body">
-                  <a href="mailto:codeverse114@gmail.com" className="contact-link">codeverse114@gmail.com</a>
+                  <a href={`mailto:${contact.email || 'support@sachikheti.com'}`} className="contact-link">
+                    {contact.email || 'support@sachikheti.com'}
+                  </a>
                 </p>
               </div>
 
@@ -163,7 +197,7 @@ export default function ContactPage() {
                         required
                         value={formData.name}
                         onChange={handleChange}
-                        placeholder="e.g. Gurpreet Singh"
+                        placeholder="Enter your full name"
                         className="form-input"
                       />
                     </div>
@@ -177,7 +211,7 @@ export default function ContactPage() {
                           required
                           value={formData.phone}
                           onChange={handleChange}
-                          placeholder="e.g. 9876543210"
+                          placeholder="Enter 10-digit mobile number"
                           className="form-input"
                         />
                       </div>
@@ -189,7 +223,7 @@ export default function ContactPage() {
                           name="email"
                           value={formData.email}
                           onChange={handleChange}
-                          placeholder="e.g. customer@gmail.com"
+                          placeholder="Enter your email address"
                           className="form-input"
                         />
                       </div>
@@ -219,7 +253,7 @@ export default function ContactPage() {
                         rows="4"
                         value={formData.message}
                         onChange={handleChange}
-                        placeholder="Tell us about your order quantity, delivery address, or questions..."
+                        placeholder="Enter your message or inquiry details"
                         className="form-input"
                         style={{ resize: 'vertical' }}
                       />

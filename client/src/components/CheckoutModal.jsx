@@ -10,7 +10,7 @@ export default function CheckoutModal({ onClose }) {
     customerName: '',
     customerPhone: '',
     address: '',
-    city: 'Fatehabad',
+    city: '',
     pincode: '',
     notes: '',
   });
@@ -328,7 +328,7 @@ Please confirm my order and share estimated dispatch timing. Thanks!`;
                     type="text"
                     name="customerName"
                     required
-                    placeholder="e.g. Jaspreet Singh"
+                    placeholder="Enter your full name"
                     value={formData.customerName}
                     onChange={handleChange}
                     className="form-input"
@@ -340,7 +340,7 @@ Please confirm my order and share estimated dispatch timing. Thanks!`;
                     type="tel"
                     name="customerPhone"
                     required
-                    placeholder="e.g. 9876543210"
+                    placeholder="Enter 10-digit mobile number"
                     value={formData.customerPhone}
                     onChange={handleChange}
                     className="form-input"
@@ -354,7 +354,7 @@ Please confirm my order and share estimated dispatch timing. Thanks!`;
                   name="address"
                   required
                   rows={2}
-                  placeholder="House/Plot no., Street, Village/Colony"
+                  placeholder="Enter house/plot no., street, village/colony"
                   value={formData.address}
                   onChange={handleChange}
                   className="form-textarea"
@@ -377,7 +377,7 @@ Please confirm my order and share estimated dispatch timing. Thanks!`;
                   <input
                     type="text"
                     name="pincode"
-                    placeholder="e.g. 125050"
+                    placeholder="Enter 6-digit PIN code"
                     value={formData.pincode}
                     onChange={handleChange}
                     className="form-input"
@@ -390,7 +390,7 @@ Please confirm my order and share estimated dispatch timing. Thanks!`;
                 <input
                   type="text"
                   name="notes"
-                  placeholder="e.g. Deliver before 10 AM, near Gurdwara"
+                  placeholder="Enter delivery notes (optional)"
                   value={formData.notes}
                   onChange={handleChange}
                   className="form-input"

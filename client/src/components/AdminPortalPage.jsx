@@ -125,9 +125,9 @@ export default function AdminPortalPage({ onNavigateHome }) {
   const [billingCustomer, setBillingCustomer] = useState({
     name: '',
     phone: '',
-    address: 'Counter Store Sale / Local Delivery',
-    city: 'Fatehabad',
-    pincode: '125050',
+    address: '',
+    city: '',
+    pincode: '',
     paymentMethod: 'CASH',
     paymentStatus: 'PAID',
     notes: '',
@@ -193,7 +193,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
   const [leaderForm, setLeaderForm] = useState({
     name: '',
     designation: '',
-    company: 'Lamma Farmer Producer Co. Ltd.',
+    company: '',
     badge: '',
     description: '',
     imageUrl: '',
@@ -210,10 +210,10 @@ export default function AdminPortalPage({ onNavigateHome }) {
   const [blogForm, setBlogForm] = useState({
     title: '',
     slug: '',
-    category: 'Vedic Dairy',
-    author: 'Paramjit Singh (Managing Director)',
+    category: '',
+    author: '',
     publishedDate: '',
-    readTime: '4 min read',
+    readTime: '',
     summary: '',
     content: '',
     imageUrl: '',
@@ -249,6 +249,8 @@ export default function AdminPortalPage({ onNavigateHome }) {
     themeName: 'forest',
     showLogo: true,
     showSignature: true,
+    hiddenFields: {},
+    customFields: [],
     termsNotes: '1. Certified direct farm produce & agricultural machinery custom hiring.\n2. Goods once delivered are verified fresh.\n3. Thank you for supporting indigenous farmers!',
     authorizedSignatoryTitle: 'Authorized Signatory (Lamma Farmer Producer Company Limited)'
   });
@@ -316,7 +318,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
     customerName: '',
     customerPhone: '',
     address: '',
-    city: 'Fatehabad',
+    city: '',
     pincode: '',
     totalAmount: '',
     paymentMethod: 'WHATSAPP',
@@ -1282,9 +1284,9 @@ export default function AdminPortalPage({ onNavigateHome }) {
         setBillingCustomer({
           name: '',
           phone: '',
-          address: 'Counter Store Sale / Local Delivery',
-          city: 'Fatehabad',
-          pincode: '125050',
+          address: '',
+          city: '',
+          pincode: '',
           paymentMethod: 'CASH',
           paymentStatus: 'PAID',
           notes: '',
@@ -1837,14 +1839,14 @@ export default function AdminPortalPage({ onNavigateHome }) {
       customerName: '',
       customerPhone: '',
       address: '',
-      city: 'Fatehabad',
-      pincode: '125050',
+      city: '',
+      pincode: '',
       totalAmount: '',
       paymentMethod: 'WHATSAPP',
       orderStatus: 'PENDING',
       paymentStatus: 'PENDING',
-      itemsText: '1x Vedic Bilona Cow Ghee (1 Litre)',
-      notes: 'Direct phone / WhatsApp order',
+      itemsText: '',
+      notes: '',
     });
     setShowOrderModal(true);
   };
@@ -2012,9 +2014,9 @@ export default function AdminPortalPage({ onNavigateHome }) {
     setLeaderUploadStatus('');
     setLeaderForm({
       name: '',
-      designation: 'DIRECTOR',
-      company: 'Lamma Farmer Producer Co. Ltd.',
-      badge: 'Board Director',
+      designation: '',
+      company: '',
+      badge: '',
       description: '',
       imageUrl: '',
       displayOrder: leaders.length + 1,
@@ -2119,10 +2121,10 @@ export default function AdminPortalPage({ onNavigateHome }) {
     setBlogForm({
       title: '',
       slug: '',
-      category: 'Vedic Dairy',
-      author: 'SachiKheti LFPC Team',
-      publishedDate: new Date().toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' }),
-      readTime: '4 min read',
+      category: '',
+      author: '',
+      publishedDate: '',
+      readTime: '',
       summary: '',
       content: '',
       imageUrl: '',
@@ -2863,7 +2865,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
 
       {/* Main Workspace Layout (Sidebar + Content View) */}
       <div className="admin-portal-body admin-portal-layout">
-        {/* Navigation Sidebar (Icon-Only Rail with Floating Hover Tooltips) */}
+        {/* Navigation Sidebar (Icon-Only Rail) */}
         <aside className={`admin-portal-sidebar ${sidebarOpen ? 'open' : ''}`}>
           <div className="admin-sidebar-nav">
             {/* 1. Overview Metrics */}
@@ -2872,10 +2874,8 @@ export default function AdminPortalPage({ onNavigateHome }) {
               onClick={() => { setActiveTab('overview'); setSidebarOpen(false); }}
               className={`admin-nav-item ${activeTab === 'overview' ? 'active' : ''}`}
               aria-label="Overview Metrics"
-              title="Overview Metrics"
             >
               <TrendingUp size={20} />
-              <span className="admin-nav-tooltip">Overview Metrics</span>
             </button>
 
             {/* 2. Customer Store & POS */}
@@ -2884,7 +2884,6 @@ export default function AdminPortalPage({ onNavigateHome }) {
               onClick={() => { setActiveTab('customer-store'); setSidebarOpen(false); }}
               className={`admin-nav-item ${activeTab === 'customer-store' || activeTab === 'billing' ? 'active' : ''}`}
               aria-label="Customer Store & POS"
-              title="Customer Store & POS"
             >
               <Store size={20} />
               {billingCart.length > 0 && (
@@ -2892,9 +2891,6 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   {billingCart.length}
                 </span>
               )}
-              <span className="admin-nav-tooltip">
-                Customer Store & POS {billingCart.length > 0 ? `(${billingCart.length} in cart)` : ''}
-              </span>
             </button>
 
             {/* 3. Orders Fulfillment */}
@@ -2903,7 +2899,6 @@ export default function AdminPortalPage({ onNavigateHome }) {
               onClick={() => { setActiveTab('orders'); setSidebarOpen(false); }}
               className={`admin-nav-item ${activeTab === 'orders' ? 'active' : ''}`}
               aria-label="Orders Fulfillment"
-              title="Orders Fulfillment"
             >
               <ShoppingBag size={20} />
               {pendingOrdersCount > 0 && (
@@ -2911,9 +2906,6 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   {pendingOrdersCount}
                 </span>
               )}
-              <span className="admin-nav-tooltip">
-                Orders Fulfillment {pendingOrdersCount > 0 ? `(${pendingOrdersCount} pending)` : ''}
-              </span>
             </button>
 
             {/* 4. Past Orders & Bills */}
@@ -2922,7 +2914,6 @@ export default function AdminPortalPage({ onNavigateHome }) {
               onClick={() => { setActiveTab('history'); setSidebarOpen(false); }}
               className={`admin-nav-item ${activeTab === 'history' ? 'active' : ''}`}
               aria-label="Past Orders & Bills"
-              title="Past Orders & Bills"
             >
               <History size={20} />
               {orders.length > 0 && (
@@ -2930,9 +2921,6 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   {orders.length}
                 </span>
               )}
-              <span className="admin-nav-tooltip">
-                Past Orders & Bills ({orders.length})
-              </span>
             </button>
 
             {/* 5. Products Catalog */}
@@ -2941,7 +2929,6 @@ export default function AdminPortalPage({ onNavigateHome }) {
               onClick={() => { setActiveTab('products'); setSidebarOpen(false); }}
               className={`admin-nav-item ${activeTab === 'products' ? 'active' : ''}`}
               aria-label="Products Catalog"
-              title="Products Catalog"
             >
               <Package size={20} />
               {products.length > 0 && (
@@ -2949,9 +2936,6 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   {products.length}
                 </span>
               )}
-              <span className="admin-nav-tooltip">
-                Products Catalog ({products.length})
-              </span>
             </button>
 
             {/* 6. Categories */}
@@ -2960,7 +2944,6 @@ export default function AdminPortalPage({ onNavigateHome }) {
               onClick={() => { setActiveTab('categories'); setSidebarOpen(false); }}
               className={`admin-nav-item ${activeTab === 'categories' ? 'active' : ''}`}
               aria-label="Categories"
-              title="Categories"
             >
               <Layers size={20} />
               {categories.length > 0 && (
@@ -2968,9 +2951,6 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   {categories.length}
                 </span>
               )}
-              <span className="admin-nav-tooltip">
-                Categories ({categories.length})
-              </span>
             </button>
 
             {/* 7. Settings */}
@@ -2979,18 +2959,11 @@ export default function AdminPortalPage({ onNavigateHome }) {
               onClick={() => { setActiveTab('settings'); setSidebarOpen(false); }}
               className={`admin-nav-item ${activeTab === 'settings' ? 'active' : ''}`}
               aria-label="Settings"
-              title="Settings"
             >
               <Settings size={20} />
               {whatsappStatus?.status === 'CONNECTED' && (
-                <span
-                  className="admin-nav-icon-dot-online"
-                  title="WhatsApp Connected via Baileys"
-                />
+                <span className="admin-nav-icon-dot-online" />
               )}
-              <span className="admin-nav-tooltip">
-                Settings {whatsappStatus?.status === 'CONNECTED' ? '• WhatsApp Live' : ''}
-              </span>
             </button>
           </div>
 
@@ -2999,12 +2972,8 @@ export default function AdminPortalPage({ onNavigateHome }) {
             <div
               className="admin-sidebar-action-btn admin-user-avatar-btn"
               aria-label={`Admin: ${adminUser.username} (Super Admin)`}
-              title={`${adminUser.username} • Super Admin`}
             >
               <ShieldCheck size={20} />
-              <span className="admin-nav-tooltip">
-                {adminUser.username} • Super Admin
-              </span>
             </div>
 
             <button
@@ -3012,12 +2981,8 @@ export default function AdminPortalPage({ onNavigateHome }) {
               onClick={handleLogout}
               className="admin-sidebar-action-btn admin-logout-rail-btn"
               aria-label="Logout"
-              title="Logout"
             >
               <LogOut size={18} />
-              <span className="admin-nav-tooltip">
-                Logout
-              </span>
             </button>
           </div>
         </aside>
@@ -3696,21 +3661,30 @@ export default function AdminPortalPage({ onNavigateHome }) {
                           Live Virtual Bill
                         </span>
                       </div>
-                      {billDesign.brandName && (
+                      {!billDesign.hiddenFields?.brandName && billDesign.brandName && (
                         <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#D1FAE5' }}>
                           {billDesign.brandName}
                         </div>
                       )}
-                      <div style={{ fontSize: '0.7rem', opacity: 0.9 }}>
-                        {billDesign.tagline}
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', opacity: 0.85, marginTop: '2px', flexWrap: 'wrap', gap: '4px' }}>
-                        <span>📍 {billDesign.address}</span>
-                        <span>📞 {billDesign.phone}</span>
-                      </div>
+                      {!billDesign.hiddenFields?.tagline && billDesign.tagline && (
+                        <div style={{ fontSize: '0.7rem', opacity: 0.9 }}>
+                          {billDesign.tagline}
+                        </div>
+                      )}
+                      {((!billDesign.hiddenFields?.address && billDesign.address) || (!billDesign.hiddenFields?.phone && billDesign.phone)) && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', opacity: 0.85, marginTop: '2px', flexWrap: 'wrap', gap: '4px' }}>
+                          {!billDesign.hiddenFields?.address && billDesign.address && <span>📍 {billDesign.address}</span>}
+                          {!billDesign.hiddenFields?.phone && billDesign.phone && <span>📞 {billDesign.phone}</span>}
+                        </div>
+                      )}
                       <div style={{ display: 'flex', gap: '8px', fontSize: '0.64rem', opacity: 0.9, marginTop: '2px', flexWrap: 'wrap' }}>
-                        {billDesign.cin && <span>CIN: <strong>{billDesign.cin}</strong></span>}
-                        {billDesign.gstin && <span>GSTIN: <strong>{billDesign.gstin}</strong></span>}
+                        {!billDesign.hiddenFields?.cin && billDesign.cin && <span>CIN: <strong>{billDesign.cin}</strong></span>}
+                        {!billDesign.hiddenFields?.pan && billDesign.pan && <span>PAN: <strong>{billDesign.pan}</strong></span>}
+                        {!billDesign.hiddenFields?.tan && billDesign.tan && <span>TAN: <strong>{billDesign.tan}</strong></span>}
+                        {!billDesign.hiddenFields?.gstin && billDesign.gstin && <span>GSTIN: <strong>{billDesign.gstin}</strong></span>}
+                        {(billDesign.customFields || []).filter((cf) => cf.visible !== false && cf.label && cf.value).map((cf) => (
+                          <span key={cf.id}>{cf.label}: <strong>{cf.value}</strong></span>
+                        ))}
                       </div>
                     </div>
 
@@ -3857,7 +3831,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                               type="text"
                               value={billingCustomer.name}
                               onChange={(e) => setBillingCustomer({ ...billingCustomer, name: e.target.value })}
-                              placeholder="e.g. Gurpreet Singh"
+                              placeholder="Enter customer full name"
                               className="form-input"
                               style={{ margin: 0, padding: '5px 8px', fontSize: '0.78rem' }}
                             />
@@ -3870,7 +3844,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                               type="text"
                               value={billingCustomer.phone}
                               onChange={(e) => setBillingCustomer({ ...billingCustomer, phone: e.target.value })}
-                              placeholder="e.g. 9876543210"
+                              placeholder="Enter 10-digit mobile number"
                               className="form-input"
                               style={{ margin: 0, padding: '5px 8px', fontSize: '0.78rem' }}
                             />
@@ -5971,7 +5945,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                           value={banner.title}
                           onChange={(e) => setBanner({ ...banner, title: e.target.value })}
                           className="form-input"
-                          placeholder="e.g. 🌾 SachiKheti Festive Harvest Offer"
+                          placeholder="Enter banner title"
                         />
                       </div>
 
@@ -5983,7 +5957,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                           value={banner.message}
                           onChange={(e) => setBanner({ ...banner, message: e.target.value })}
                           className="form-textarea"
-                          placeholder="e.g. Get 10% off on Pure Desi Ghee & Sweets! Direct WhatsApp farmer delivery available."
+                          placeholder="Enter banner announcement message"
                         />
                       </div>
 
@@ -6614,7 +6588,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', gap: '20px', margin: '4px 0' }}>
+                      <div style={{ display: 'flex', gap: '20px', margin: '4px 0', flexWrap: 'wrap' }}>
                         <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', cursor: 'pointer' }}>
                           <input
                             type="checkbox"
@@ -6631,6 +6605,139 @@ export default function AdminPortalPage({ onNavigateHome }) {
                           />
                           <span>Show Authorized Signatory Line</span>
                         </label>
+                      </div>
+
+                      {/* Show / Hide Existing Bill Fields */}
+                      <div style={{ padding: '12px', background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: '10px' }}>
+                        <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#374151', marginBottom: '8px' }}>
+                          Show / Hide Existing Bill Fields
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(145px, 1fr))', gap: '8px' }}>
+                          {[
+                            { key: 'brandName', label: 'Brand Name' },
+                            { key: 'tagline', label: 'Tagline' },
+                            { key: 'address', label: 'Address' },
+                            { key: 'phone', label: 'Phone' },
+                            { key: 'email', label: 'Email' },
+                            { key: 'cin', label: 'CIN' },
+                            { key: 'pan', label: 'PAN' },
+                            { key: 'tan', label: 'TAN' },
+                            { key: 'gstin', label: 'GSTIN' },
+                            { key: 'termsNotes', label: 'Terms & Notes' },
+                          ].map((f) => {
+                            const isVisible = !billDesign.hiddenFields?.[f.key];
+                            return (
+                              <label key={f.key} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', cursor: 'pointer', color: isVisible ? '#15733E' : '#6B7280', fontWeight: isVisible ? 600 : 400 }}>
+                                <input
+                                  type="checkbox"
+                                  checked={isVisible}
+                                  onChange={(e) =>
+                                    setBillDesign({
+                                      ...billDesign,
+                                      hiddenFields: {
+                                        ...(billDesign.hiddenFields || {}),
+                                        [f.key]: !e.target.checked,
+                                      },
+                                    })
+                                  }
+                                />
+                                <span>{f.label}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Custom Bill Fields Manager (Add / Update / Hide / Remove) */}
+                      <div style={{ padding: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '10px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+                          <div>
+                            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0A3E22' }}>
+                              Custom Bill Fields (Add / Update / Hide / Remove)
+                            </div>
+                            <div style={{ fontSize: '0.72rem', color: '#64748B' }}>
+                              Add extra fields like FSSAI No., UPI ID, Bank IFSC, or State Code.
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBillDesign({
+                                ...billDesign,
+                                customFields: [
+                                  ...(billDesign.customFields || []),
+                                  { id: `cf-${Date.now()}`, label: '', value: '', visible: true },
+                                ],
+                              })
+                            }
+                            className="btn btn-secondary btn-sm"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.76rem' }}
+                          >
+                            <Plus size={14} />
+                            <span>Add Custom Field</span>
+                          </button>
+                        </div>
+
+                        {(billDesign.customFields || []).length === 0 ? (
+                          <div style={{ fontSize: '0.76rem', color: '#94A3B8', fontStyle: 'italic' }}>
+                            No custom fields added yet.
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            {(billDesign.customFields || []).map((cf, idx) => (
+                              <div key={cf.id || idx} style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', background: '#FFFFFF', padding: '8px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                                <input
+                                  type="text"
+                                  placeholder="Label (e.g. FSSAI)"
+                                  value={cf.label || ''}
+                                  onChange={(e) => {
+                                    const next = [...(billDesign.customFields || [])];
+                                    next[idx] = { ...next[idx], label: e.target.value };
+                                    setBillDesign({ ...billDesign, customFields: next });
+                                  }}
+                                  className="form-input"
+                                  style={{ flex: '1 1 110px', margin: 0, padding: '6px 8px', fontSize: '0.8rem' }}
+                                />
+                                <input
+                                  type="text"
+                                  placeholder="Value (e.g. 12126000001)"
+                                  value={cf.value || ''}
+                                  onChange={(e) => {
+                                    const next = [...(billDesign.customFields || [])];
+                                    next[idx] = { ...next[idx], value: e.target.value };
+                                    setBillDesign({ ...billDesign, customFields: next });
+                                  }}
+                                  className="form-input"
+                                  style={{ flex: '1.5 1 150px', margin: 0, padding: '6px 8px', fontSize: '0.8rem' }}
+                                />
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={cf.visible !== false}
+                                    onChange={(e) => {
+                                      const next = [...(billDesign.customFields || [])];
+                                      next[idx] = { ...next[idx], visible: e.target.checked };
+                                      setBillDesign({ ...billDesign, customFields: next });
+                                    }}
+                                  />
+                                  <span>Show</span>
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = (billDesign.customFields || []).filter((_, i) => i !== idx);
+                                    setBillDesign({ ...billDesign, customFields: next });
+                                  }}
+                                  className="btn btn-secondary btn-sm text-red"
+                                  style={{ padding: '5px 8px' }}
+                                  title="Remove field"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       <button
@@ -6672,27 +6779,38 @@ export default function AdminPortalPage({ onNavigateHome }) {
                           <div style={{ fontSize: '0.96rem', fontWeight: 900, color: billDesign.accentColor, lineHeight: 1.2 }}>
                             {billDesign.companyName}
                           </div>
-                          {billDesign.brandName && (
+                          {!billDesign.hiddenFields?.brandName && billDesign.brandName && (
                             <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#15803D', marginTop: '2px' }}>
                               {billDesign.brandName}
                             </div>
                           )}
-                          <div style={{ fontSize: '0.72rem', color: '#4B5563', lineHeight: 1.2, marginTop: '2px' }}>
-                            {billDesign.tagline}
-                          </div>
+                          {!billDesign.hiddenFields?.tagline && billDesign.tagline && (
+                            <div style={{ fontSize: '0.72rem', color: '#4B5563', lineHeight: 1.2, marginTop: '2px' }}>
+                              {billDesign.tagline}
+                            </div>
+                          )}
                         </div>
                       </div>
-                      <div style={{ fontSize: '0.68rem', color: '#6B7280', marginTop: '8px' }}>
-                        📍 {billDesign.address}
-                      </div>
-                      <div style={{ fontSize: '0.68rem', color: '#6B7280', marginTop: '2px' }}>
-                        📞 {billDesign.phone} {billDesign.email && `• ✉ ${billDesign.email}`}
-                      </div>
+                      {!billDesign.hiddenFields?.address && billDesign.address && (
+                        <div style={{ fontSize: '0.68rem', color: '#6B7280', marginTop: '8px' }}>
+                          📍 {billDesign.address}
+                        </div>
+                      )}
+                      {((!billDesign.hiddenFields?.phone && billDesign.phone) || (!billDesign.hiddenFields?.email && billDesign.email)) && (
+                        <div style={{ fontSize: '0.68rem', color: '#6B7280', marginTop: '2px' }}>
+                          {!billDesign.hiddenFields?.phone && billDesign.phone && `📞 ${billDesign.phone}`}
+                          {!billDesign.hiddenFields?.phone && billDesign.phone && !billDesign.hiddenFields?.email && billDesign.email && ' • '}
+                          {!billDesign.hiddenFields?.email && billDesign.email && `✉ ${billDesign.email}`}
+                        </div>
+                      )}
                       <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#1F2937', marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                        {billDesign.cin && <span style={{ background: '#F0FDF4', padding: '1px 5px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>CIN: <strong>{billDesign.cin}</strong></span>}
-                        {billDesign.pan && <span style={{ background: '#F0FDF4', padding: '1px 5px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>PAN: <strong>{billDesign.pan}</strong></span>}
-                        {billDesign.tan && <span style={{ background: '#F0FDF4', padding: '1px 5px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>TAN: <strong>{billDesign.tan}</strong></span>}
-                        {billDesign.gstin && <span style={{ background: '#F0FDF4', padding: '1px 5px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>GSTIN: <strong>{billDesign.gstin}</strong></span>}
+                        {!billDesign.hiddenFields?.cin && billDesign.cin && <span style={{ background: '#F0FDF4', padding: '1px 5px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>CIN: <strong>{billDesign.cin}</strong></span>}
+                        {!billDesign.hiddenFields?.pan && billDesign.pan && <span style={{ background: '#F0FDF4', padding: '1px 5px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>PAN: <strong>{billDesign.pan}</strong></span>}
+                        {!billDesign.hiddenFields?.tan && billDesign.tan && <span style={{ background: '#F0FDF4', padding: '1px 5px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>TAN: <strong>{billDesign.tan}</strong></span>}
+                        {!billDesign.hiddenFields?.gstin && billDesign.gstin && <span style={{ background: '#F0FDF4', padding: '1px 5px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>GSTIN: <strong>{billDesign.gstin}</strong></span>}
+                        {(billDesign.customFields || []).filter((cf) => cf.visible !== false && cf.label && cf.value).map((cf) => (
+                          <span key={cf.id} style={{ background: '#F0FDF4', padding: '1px 5px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>{cf.label}: <strong>{cf.value}</strong></span>
+                        ))}
                       </div>
                     </div>
 
@@ -7247,7 +7365,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     value={leaderForm.name}
                     onChange={(e) => setLeaderForm({ ...leaderForm, name: e.target.value })}
                     className="form-input"
-                    placeholder="e.g. Paramjit Singh"
+                    placeholder="Enter full name"
                   />
                 </div>
                 <div className="form-group">
@@ -7258,7 +7376,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     value={leaderForm.designation}
                     onChange={(e) => setLeaderForm({ ...leaderForm, designation: e.target.value })}
                     className="form-input"
-                    placeholder="e.g. MANAGING DIRECTOR"
+                    placeholder="Enter designation / role"
                   />
                 </div>
               </div>
@@ -7303,7 +7421,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   value={leaderForm.imageUrl}
                   onChange={(e) => setLeaderForm({ ...leaderForm, imageUrl: e.target.value })}
                   className="form-input"
-                  placeholder="https://... or /assets/directors/..."
+                  placeholder="Enter image URL or upload photo above"
                 />
               </div>
 
@@ -7314,7 +7432,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   value={leaderForm.description}
                   onChange={(e) => setLeaderForm({ ...leaderForm, description: e.target.value })}
                   className="form-textarea"
-                  placeholder="Responsibilities and leadership background..."
+                  placeholder="Enter leader bio and responsibilities"
                 />
               </div>
 
@@ -7373,7 +7491,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   value={blogForm.title}
                   onChange={(e) => setBlogForm({ ...blogForm, title: e.target.value })}
                   className="form-input"
-                  placeholder="e.g. Benefits of Vedic Bilona Cow Ghee"
+                  placeholder="Enter blog article title"
                 />
               </div>
 
@@ -7385,7 +7503,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     value={blogForm.category}
                     onChange={(e) => setBlogForm({ ...blogForm, category: e.target.value })}
                     className="form-input"
-                    placeholder="e.g. Vedic Dairy"
+                    placeholder="Enter blog category"
                   />
                 </div>
                 <div className="form-group">
@@ -7395,7 +7513,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     value={blogForm.author}
                     onChange={(e) => setBlogForm({ ...blogForm, author: e.target.value })}
                     className="form-input"
-                    placeholder="e.g. Paramjit Singh"
+                    placeholder="Enter full name"
                   />
                 </div>
               </div>
@@ -7408,7 +7526,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     value={blogForm.publishedDate}
                     onChange={(e) => setBlogForm({ ...blogForm, publishedDate: e.target.value })}
                     className="form-input"
-                    placeholder="e.g. December 23, 2026"
+                    placeholder="Enter published date"
                   />
                 </div>
                 <div className="form-group">
@@ -7418,7 +7536,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     value={blogForm.readTime}
                     onChange={(e) => setBlogForm({ ...blogForm, readTime: e.target.value })}
                     className="form-input"
-                    placeholder="e.g. 5 min read"
+                    placeholder="Enter estimated read time"
                   />
                 </div>
               </div>
@@ -7442,7 +7560,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   value={blogForm.imageUrl}
                   onChange={(e) => setBlogForm({ ...blogForm, imageUrl: e.target.value })}
                   className="form-input"
-                  placeholder="https://... or /assets/brand/..."
+                  placeholder="Enter cover image URL or upload above"
                 />
               </div>
 
@@ -7454,7 +7572,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   value={blogForm.summary}
                   onChange={(e) => setBlogForm({ ...blogForm, summary: e.target.value })}
                   className="form-textarea"
-                  placeholder="2-3 sentence preview shown on the blog card..."
+                  placeholder="Enter short article summary"
                 />
               </div>
 
@@ -7465,7 +7583,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   value={blogForm.content}
                   onChange={(e) => setBlogForm({ ...blogForm, content: e.target.value })}
                   className="form-textarea"
-                  placeholder="<h3>Heading</h3><p>Article paragraphs...</p>"
+                  placeholder="Enter full article content (HTML or plain text)"
                 />
               </div>
 
@@ -7675,7 +7793,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                       value={productForm.titlePunjabi}
                       onChange={(e) => setProductForm({ ...productForm, titlePunjabi: e.target.value })}
                       className="form-input font-gurmukhi"
-                      placeholder="e.g. ਦੇਸੀ ਘਿਓ / ਬਸੰਤ ਪੋਟੈਟੋ ਡਿੱਗਰ"
+                      placeholder="Enter title in Punjabi (Gurmukhi)"
                     />
                   </div>
                 </div>
@@ -7862,7 +7980,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     value={productForm.unit}
                     onChange={(e) => setProductForm({ ...productForm, unit: e.target.value })}
                     className="form-input"
-                    placeholder="e.g. 500 ml, 1 kg, 1 Acre, 1 Hour, 24 Hours, Per Day"
+                    placeholder="Enter pack size or working unit"
                   />
                 </div>
 
@@ -7877,7 +7995,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                       value={productForm.price}
                       onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
                       className="form-input"
-                      placeholder="e.g. 600, 451, 2500, 900"
+                      placeholder="Enter price in INR"
                     />
                     {productForm.price && (
                       <div style={{ fontSize: '0.76rem', color: '#15733E', marginTop: '4px', fontWeight: 600 }}>
@@ -7895,7 +8013,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                       value={productForm.stockCount}
                       onChange={(e) => setProductForm({ ...productForm, stockCount: e.target.value })}
                       className="form-input"
-                      placeholder="e.g. 50 (Produce) or 1 (Machinery)"
+                      placeholder="Enter available stock quantity"
                     />
                   </div>
                 </div>
@@ -8176,7 +8294,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     value={categoryForm.name}
                     onChange={handleCategoryNameChange}
                     className="form-input"
-                    placeholder="e.g. Cold Pressed Oils, Organic Pulses"
+                    placeholder="Enter category name"
                   />
                 </div>
 
@@ -8187,7 +8305,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     value={categoryForm.namePunjabi}
                     onChange={(e) => setCategoryForm({ ...categoryForm, namePunjabi: e.target.value })}
                     className="form-input font-gurmukhi"
-                    placeholder="e.g. ਸ਼ੁੱਧ ਡੇਅਰੀ, ਸਰ੍ਹੋਂ ਦਾ ਤੇਲ"
+                    placeholder="Enter category name in Punjabi"
                   />
                 </div>
 
@@ -8296,7 +8414,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     value={categoryForm.slug}
                     onChange={(e) => setCategoryForm({ ...categoryForm, slug: slugify(e.target.value) })}
                     className="form-input"
-                    placeholder="e.g. cold-pressed-oils"
+                    placeholder="Enter URL-friendly category slug"
                   />
                   <span style={{ fontSize: '0.78rem', color: '#7A8B80', display: 'block', marginTop: '4px' }}>
                     Used in URL navigation, e.g. /#catalog?category={categoryForm.slug || 'category-name'}
@@ -8416,7 +8534,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   value={orderForm.address}
                   onChange={(e) => setOrderForm({ ...orderForm, address: e.target.value })}
                   className="form-input"
-                  placeholder="Street / House address"
+                  placeholder="Enter full delivery address"
                 />
               </div>
 
@@ -8451,7 +8569,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     value={orderForm.totalAmount}
                     onChange={(e) => setOrderForm({ ...orderForm, totalAmount: e.target.value })}
                     className="form-input"
-                    placeholder="e.g. 1450"
+                    placeholder="Enter total order amount in INR"
                   />
                 </div>
                 <div className="form-group">
@@ -8506,7 +8624,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   value={orderForm.itemsText}
                   onChange={(e) => setOrderForm({ ...orderForm, itemsText: e.target.value })}
                   className="form-input"
-                  placeholder="e.g. 2x Pure Vedic Bilona Ghee (1 Litre)"
+                  placeholder="Enter ordered items summary"
                 />
               </div>
 
@@ -8517,7 +8635,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   value={orderForm.notes}
                   onChange={(e) => setOrderForm({ ...orderForm, notes: e.target.value })}
                   className="form-textarea"
-                  placeholder="Special instructions or delivery notes..."
+                  placeholder="Enter special instructions or delivery notes"
                 />
               </div>
 
@@ -8768,25 +8886,36 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: billDesign.accentColor, margin: 0, textTransform: 'uppercase' }}>
                       {billDesign.companyName}
                     </h2>
-                    {billDesign.brandName && (
+                    {!billDesign.hiddenFields?.brandName && billDesign.brandName && (
                       <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#15803D', marginTop: '2px' }}>
                         {billDesign.brandName}
                       </div>
                     )}
-                    <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#374151', marginTop: '2px' }}>
-                      {billDesign.tagline}
-                    </div>
-                    <div style={{ fontSize: '0.74rem', color: '#6B7280', marginTop: '3px' }}>
-                      📍 {billDesign.address}
-                    </div>
-                    <div style={{ fontSize: '0.74rem', color: '#6B7280', marginTop: '1px' }}>
-                      📞 {billDesign.phone} {billDesign.email && `• ✉ ${billDesign.email}`}
-                    </div>
+                    {!billDesign.hiddenFields?.tagline && billDesign.tagline && (
+                      <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#374151', marginTop: '2px' }}>
+                        {billDesign.tagline}
+                      </div>
+                    )}
+                    {!billDesign.hiddenFields?.address && billDesign.address && (
+                      <div style={{ fontSize: '0.74rem', color: '#6B7280', marginTop: '3px' }}>
+                        📍 {billDesign.address}
+                      </div>
+                    )}
+                    {((!billDesign.hiddenFields?.phone && billDesign.phone) || (!billDesign.hiddenFields?.email && billDesign.email)) && (
+                      <div style={{ fontSize: '0.74rem', color: '#6B7280', marginTop: '1px' }}>
+                        {!billDesign.hiddenFields?.phone && billDesign.phone && `📞 ${billDesign.phone}`}
+                        {!billDesign.hiddenFields?.phone && billDesign.phone && !billDesign.hiddenFields?.email && billDesign.email && ' • '}
+                        {!billDesign.hiddenFields?.email && billDesign.email && `✉ ${billDesign.email}`}
+                      </div>
+                    )}
                     <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#1F2937', marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                      {billDesign.cin && <span style={{ background: '#F0FDF4', padding: '1px 6px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>CIN: <strong>{billDesign.cin}</strong></span>}
-                      {billDesign.pan && <span style={{ background: '#F0FDF4', padding: '1px 6px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>PAN: <strong>{billDesign.pan}</strong></span>}
-                      {billDesign.tan && <span style={{ background: '#F0FDF4', padding: '1px 6px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>TAN: <strong>{billDesign.tan}</strong></span>}
-                      {billDesign.gstin && <span style={{ background: '#F0FDF4', padding: '1px 6px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>GSTIN: <strong>{billDesign.gstin}</strong></span>}
+                      {!billDesign.hiddenFields?.cin && billDesign.cin && <span style={{ background: '#F0FDF4', padding: '1px 6px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>CIN: <strong>{billDesign.cin}</strong></span>}
+                      {!billDesign.hiddenFields?.pan && billDesign.pan && <span style={{ background: '#F0FDF4', padding: '1px 6px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>PAN: <strong>{billDesign.pan}</strong></span>}
+                      {!billDesign.hiddenFields?.tan && billDesign.tan && <span style={{ background: '#F0FDF4', padding: '1px 6px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>TAN: <strong>{billDesign.tan}</strong></span>}
+                      {!billDesign.hiddenFields?.gstin && billDesign.gstin && <span style={{ background: '#F0FDF4', padding: '1px 6px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>GSTIN: <strong>{billDesign.gstin}</strong></span>}
+                      {(billDesign.customFields || []).filter((cf) => cf.visible !== false && cf.label && cf.value).map((cf) => (
+                        <span key={cf.id} style={{ background: '#F0FDF4', padding: '1px 6px', borderRadius: '4px', border: '1px solid #DCFCE7' }}>{cf.label}: <strong>{cf.value}</strong></span>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -8921,11 +9050,13 @@ export default function AdminPortalPage({ onNavigateHome }) {
 
               {/* Signatory & Terms */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px', borderTop: '1px solid #E5E7EB', paddingTop: '16px', fontSize: '0.74rem', color: '#6B7280' }}>
-                <div style={{ flex: '1 1 280px', maxWidth: '420px', whiteSpace: 'pre-line', wordBreak: 'break-word' }}>
-                  {(generatedInvoice.billType === 'rental' || generatedInvoice.rentalDetails)
-                    ? (billDesign.rentalTermsNotes || billDesign.termsNotes)
-                    : billDesign.termsNotes}
-                </div>
+                {!billDesign.hiddenFields?.termsNotes && (
+                  <div style={{ flex: '1 1 280px', maxWidth: '420px', whiteSpace: 'pre-line', wordBreak: 'break-word' }}>
+                    {(generatedInvoice.billType === 'rental' || generatedInvoice.rentalDetails)
+                      ? (billDesign.rentalTermsNotes || billDesign.termsNotes)
+                      : billDesign.termsNotes}
+                  </div>
+                )}
                 {billDesign.showSignature && (
                   <div style={{ textAlign: 'center' }}>
                     <div style={{ height: '32px' }}></div>

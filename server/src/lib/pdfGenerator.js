@@ -66,35 +66,54 @@ export function generateInvoicePDF(billData, billDesign = {}) {
         }
       }
 
+      const hidden = billDesign.hiddenFields || {};
+      const customFields = Array.isArray(billDesign.customFields)
+        ? billDesign.customFields.filter((f) => f && f.visible !== false && f.label && f.value)
+        : [];
+
       const textStartX = margin + 64;
       const companyHeader = billDesign.companyName || 'LAMMA FARMER PRODUCER COMPANY LIMITED';
       doc.fillColor(primaryColor).font('Helvetica-Bold').fontSize(13)
         .text(companyHeader.toUpperCase(), textStartX, topY, { width: contentWidth - 210 });
 
-      doc.fillColor(grayColor).font('Helvetica').fontSize(8)
-        .text(billDesign.tagline || 'Direct Farmer Prosperity • Certified Natural Produce & Farm Machinery', textStartX, topY + 18, { width: contentWidth - 210 })
-        .text(billDesign.address || 'VPO Kamalpura, Near Kalgidhar Stadium Jagraon, Kamalpura, Ludhiana - 142030, Punjab', textStartX, topY + 28, { width: contentWidth - 210 })
-        .text(`Phone: ${billDesign.phone || '+91 8360253372'} | Email: ${billDesign.email || 'support@sachikheti.com'}`, textStartX, topY + 38, { width: contentWidth - 210 });
-
-      // Corporate & Tax identifiers on right top
-      let idLines = [];
-      if (billDesign.cin) idLines.push(`CIN: ${billDesign.cin}`);
-      if (billDesign.pan || billDesign.tan) {
-        idLines.push(`PAN: ${billDesign.pan || 'AAGCL5404L'}${billDesign.tan ? ` | TAN: ${billDesign.tan}` : ''}`);
+      let headerSubY = topY + 18;
+      if (!hidden.tagline && (billDesign.tagline || 'Direct Farmer Prosperity • Certified Natural Produce & Farm Machinery')) {
+        doc.fillColor(grayColor).font('Helvetica').fontSize(8)
+          .text(billDesign.tagline || 'Direct Farmer Prosperity • Certified Natural Produce & Farm Machinery', textStartX, headerSubY, { width: contentWidth - 210 });
+        headerSubY += 10;
       }
-      if (billDesign.gstin) {
+      if (!hidden.address && (billDesign.address || 'VPO Kamalpura, Near Kalgidhar Stadium Jagraon, Kamalpura, Ludhiana - 142030, Punjab')) {
+        doc.fillColor(grayColor).font('Helvetica').fontSize(8)
+          .text(billDesign.address || 'VPO Kamalpura, Near Kalgidhar Stadium Jagraon, Kamalpura, Ludhiana - 142030, Punjab', textStartX, headerSubY, { width: contentWidth - 210 });
+        headerSubY += 10;
+      }
+      const contactParts = [];
+      if (!hidden.phone && (billDesign.phone || '+91 8360253372')) contactParts.push(`Phone: ${billDesign.phone || '+91 8360253372'}`);
+      if (!hidden.email && (billDesign.email || 'support@sachikheti.com')) contactParts.push(`Email: ${billDesign.email || 'support@sachikheti.com'}`);
+      if (contactParts.length > 0) {
+        doc.fillColor(grayColor).font('Helvetica').fontSize(8)
+          .text(contactParts.join(' | '), textStartX, headerSubY, { width: contentWidth - 210 });
+      }
+
+      // Corporate & Tax identifiers on right top (respecting hiddenFields + customFields)
+      const idLines = [];
+      if (!hidden.cin && billDesign.cin) idLines.push(`CIN: ${billDesign.cin}`);
+      const panPart = !hidden.pan && billDesign.pan ? `PAN: ${billDesign.pan}` : '';
+      const tanPart = !hidden.tan && billDesign.tan ? `TAN: ${billDesign.tan}` : '';
+      if (panPart || tanPart) {
+        idLines.push([panPart, tanPart].filter(Boolean).join(' | '));
+      }
+      if (!hidden.gstin && billDesign.gstin) {
         idLines.push(billDesign.gstin.startsWith('GSTIN:') || billDesign.gstin.startsWith('FSSAI:') ? billDesign.gstin : `GSTIN: ${billDesign.gstin}`);
       }
-      if (idLines.length === 0) {
-        idLines = [
-          'CIN: U01611PB2025PTC066073',
-          'PAN: AAGCL5404L | TAN: JLDL01772B',
-          'GSTIN: 03AAGCL5404L1Z5'
-        ];
-      }
+      customFields.slice(0, 3).forEach((cf) => {
+        idLines.push(`${cf.label}: ${cf.value}`);
+      });
 
-      doc.fillColor(grayColor).font('Helvetica').fontSize(7.5)
-        .text(idLines.join('\n'), margin, topY + 4, { align: 'right', width: contentWidth });
+      if (idLines.length > 0) {
+        doc.fillColor(grayColor).font('Helvetica').fontSize(7.5)
+          .text(idLines.join('\n'), margin, topY + 4, { align: 'right', width: contentWidth });
+      }
 
       // Accent colored line divider
       topY += 62;
@@ -298,30 +317,34 @@ export function generateInvoicePDF(billData, billDesign = {}) {
       // ----------------------------------------------------
       // 7. TERMS & CONDITIONS AND AUTHORIZED SIGNATURES
       // ----------------------------------------------------
-      const termsBoxHeight = 56;
-      doc.rect(margin, topY, contentWidth, termsBoxHeight).strokeColor(borderColor).lineWidth(1).stroke();
-      doc.rect(margin, topY, contentWidth, 14).fill(lightGray);
-      doc.fillColor(darkColor).font('Helvetica-Bold').fontSize(7.5)
-        .text(isRental ? 'TERMS & HIRING CONDITIONS:' : 'TERMS & CONDITIONS:', margin + 6, topY + 3);
+      if (!hidden.termsNotes) {
+        const termsBoxHeight = 56;
+        doc.rect(margin, topY, contentWidth, termsBoxHeight).strokeColor(borderColor).lineWidth(1).stroke();
+        doc.rect(margin, topY, contentWidth, 14).fill(lightGray);
+        doc.fillColor(darkColor).font('Helvetica-Bold').fontSize(7.5)
+          .text(isRental ? 'TERMS & HIRING CONDITIONS:' : 'TERMS & CONDITIONS:', margin + 6, topY + 3);
 
-      const termsText = isRental
-        ? (billDesign.rentalTermsNotes || '1. Machinery delivered in verified operational state. 2. Penalty charged for overdue usage beyond agreed hours/acres. 3. Hirer bears fuel & routine operational care. 4. Accidental damage from negligence is the liability of the hirer.')
-        : (billDesign.termsNotes || '1. Goods once delivered are verified fresh. 2. Certified direct farm produce from indigenous farmers. 3. Thank you for choosing SachiKheti!');
+        const termsText = isRental
+          ? (billDesign.rentalTermsNotes || '1. Machinery delivered in verified operational state. 2. Penalty charged for overdue usage beyond agreed hours/acres. 3. Hirer bears fuel & routine operational care. 4. Accidental damage from negligence is the liability of the hirer.')
+          : (billDesign.termsNotes || '1. Goods once delivered are verified fresh. 2. Certified direct farm produce from indigenous farmers. 3. Thank you for choosing SachiKheti!');
 
-      doc.fillColor(grayColor).font('Helvetica').fontSize(7)
-        .text(termsText, margin + 6, topY + 18, { width: contentWidth - 12 });
+        doc.fillColor(grayColor).font('Helvetica').fontSize(7)
+          .text(termsText, margin + 6, topY + 18, { width: contentWidth - 12 });
 
-      topY += termsBoxHeight + 16;
+        topY += termsBoxHeight + 16;
+      }
 
       // Signature Blocks
-      const sigColWidth = (contentWidth - 40) / 2;
-      doc.moveTo(margin, topY + 24).lineTo(margin + sigColWidth, topY + 24).lineWidth(0.8).stroke(darkColor);
-      doc.fillColor(darkColor).font('Helvetica-Bold').fontSize(8)
-        .text('Customer / Hirer Signature', margin, topY + 28, { width: sigColWidth, align: 'center' });
+      if (billDesign.showSignature !== false) {
+        const sigColWidth = (contentWidth - 40) / 2;
+        doc.moveTo(margin, topY + 24).lineTo(margin + sigColWidth, topY + 24).lineWidth(0.8).stroke(darkColor);
+        doc.fillColor(darkColor).font('Helvetica-Bold').fontSize(8)
+          .text('Customer / Hirer Signature', margin, topY + 28, { width: sigColWidth, align: 'center' });
 
-      doc.moveTo(margin + sigColWidth + 40, topY + 24).lineTo(margin + contentWidth, topY + 24).lineWidth(0.8).stroke(primaryColor);
-      doc.fillColor(primaryColor).font('Helvetica-Bold').fontSize(8)
-        .text(billDesign.authorizedSignatoryTitle || 'Authorized Store Manager (LFPC Ltd.)', margin + sigColWidth + 40, topY + 28, { width: sigColWidth, align: 'center' });
+        doc.moveTo(margin + sigColWidth + 40, topY + 24).lineTo(margin + contentWidth, topY + 24).lineWidth(0.8).stroke(primaryColor);
+        doc.fillColor(primaryColor).font('Helvetica-Bold').fontSize(8)
+          .text(billDesign.authorizedSignatoryTitle || 'Authorized Store Manager (LFPC Ltd.)', margin + sigColWidth + 40, topY + 28, { width: sigColWidth, align: 'center' });
+      }
 
       // Footer notice
       doc.fillColor('#9CA3AF').font('Helvetica').fontSize(6.5)

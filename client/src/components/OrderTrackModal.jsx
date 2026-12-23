@@ -95,7 +95,7 @@ export default function OrderTrackModal({ onClose }) {
           <input
             type="text"
             required
-            placeholder="e.g. SK-2026-7841"
+            placeholder="Enter Order ID"
             value={orderNumber}
             onChange={(e) => setOrderNumber(e.target.value.toUpperCase())}
             className="form-input"

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { ShieldCheck, Users, Sun, ArrowRight, MessageCircle, Heart, Award, CheckCircle2 } from 'lucide-react';
+import AnimatedNumber from './AnimatedNumber';
 
 export default function StoryPage({ onExploreClick }) {
   useEffect(() => {
@@ -131,19 +132,19 @@ export default function StoryPage({ onExploreClick }) {
           {/* LFPC Metric Bar */}
           <div className="story-metrics-bar">
             <div className="story-metric-item">
-              <div className="story-metric-number">400+</div>
+              <div className="story-metric-number"><AnimatedNumber value="400+" /></div>
               <div className="story-metric-label">Registered LFPC Farmers</div>
             </div>
             <div className="story-metric-item">
-              <div className="story-metric-number">100%</div>
+              <div className="story-metric-number"><AnimatedNumber value="100%" /></div>
               <div className="story-metric-label">Pure & Chemical-Free</div>
             </div>
             <div className="story-metric-item">
-              <div className="story-metric-number">25k+</div>
+              <div className="story-metric-number"><AnimatedNumber value="25k+" /></div>
               <div className="story-metric-label">Litres Bilona Ghee Delivered</div>
             </div>
             <div className="story-metric-item">
-              <div className="story-metric-number">15+</div>
+              <div className="story-metric-number"><AnimatedNumber value="15+" /></div>
               <div className="story-metric-label">Rural Villages Empowered</div>
             </div>
           </div>

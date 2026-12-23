@@ -25,6 +25,8 @@ export const defaultBillDesign = {
   themeName: 'forest',
   showLogo: true,
   showSignature: true,
+  hiddenFields: {},
+  customFields: [],
   termsNotes: '1. Certified direct farm produce & agricultural machinery custom hiring.\n2. Goods once delivered are verified fresh.\n3. Thank you for supporting indigenous farmers!',
   authorizedSignatoryTitle: 'Authorized Signatory (Lamma Farmer Producer Company Limited)',
 

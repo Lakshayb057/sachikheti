@@ -1272,7 +1272,7 @@ export default function AdminDashboard({ onClose }) {
                       value={productForm.titlePunjabi}
                       onChange={(e) => setProductForm({ ...productForm, titlePunjabi: e.target.value })}
                       className="form-input font-gurmukhi"
-                      placeholder="e.g. ਦੇਸੀ ਘਿਓ / ਬਸੰਤ ਪੋਟੈਟੋ ਡਿੱਗਰ"
+                      placeholder="Enter title in Punjabi (Gurmukhi)"
                     />
                   </div>
                 </div>
@@ -1444,7 +1444,7 @@ export default function AdminDashboard({ onClose }) {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 500 ml, 1 kg, 1 Acre, 1 Hour, 24 Hours, Per Day"
+                    placeholder="Enter pack size or working unit"
                     value={productForm.unit}
                     onChange={(e) => setProductForm({ ...productForm, unit: e.target.value })}
                     className="form-input"
@@ -1462,7 +1462,7 @@ export default function AdminDashboard({ onClose }) {
                       value={productForm.price}
                       onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
                       className="form-input"
-                      placeholder="e.g. 600, 451, 2500, 900"
+                      placeholder="Enter price in INR"
                     />
                     {productForm.price && (
                       <div style={{ fontSize: '0.76rem', color: '#15733E', marginTop: '4px', fontWeight: 600 }}>
@@ -1480,7 +1480,7 @@ export default function AdminDashboard({ onClose }) {
                       value={productForm.stockCount}
                       onChange={(e) => setProductForm({ ...productForm, stockCount: e.target.value })}
                       className="form-input"
-                      placeholder="e.g. 50 (Produce) or 1 (Machinery)"
+                      placeholder="Enter available stock quantity"
                     />
                   </div>
                 </div>
@@ -1733,7 +1733,7 @@ export default function AdminDashboard({ onClose }) {
                       }
                     }}
                     className="form-input"
-                    placeholder="e.g. Pure Honey & Spices"
+                    placeholder="Enter category name"
                   />
                 </div>
 
@@ -1744,7 +1744,7 @@ export default function AdminDashboard({ onClose }) {
                     value={catalogForm.namePunjabi}
                     onChange={(e) => setCatalogForm({ ...catalogForm, namePunjabi: e.target.value })}
                     className="form-input font-gurmukhi"
-                    placeholder="e.g. ਸ਼ੁੱਧ ਸ਼ਹਿਦ ਅਤੇ ਮਸਾਲੇ"
+                    placeholder="Enter category name in Punjabi"
                   />
                 </div>
 
@@ -1756,7 +1756,7 @@ export default function AdminDashboard({ onClose }) {
                     value={catalogForm.slug}
                     onChange={(e) => setCatalogForm({ ...catalogForm, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '') })}
                     className="form-input"
-                    placeholder="e.g. honey-spices"
+                    placeholder="Enter URL-friendly category slug"
                   />
                 </div>
 
