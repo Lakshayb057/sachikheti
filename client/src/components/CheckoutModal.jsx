@@ -349,12 +349,12 @@ Please confirm my order and share estimated dispatch timing. Thanks!`;
               </div>
 
               <div className="form-group">
-                <label className="form-label">Delivery Address *</label>
+                <label className="form-label">Farm Location *</label>
                 <textarea
                   name="address"
                   required
                   rows={2}
-                  placeholder="Enter house/plot no., street, village/colony"
+                  placeholder="Enter farm location, house/plot no., village/colony"
                   value={formData.address}
                   onChange={handleChange}
                   className="form-textarea"
@@ -363,17 +363,18 @@ Please confirm my order and share estimated dispatch timing. Thanks!`;
 
               <div className="checkout-grid-2col city-pin">
                 <div className="form-group">
-                  <label className="form-label">City / District</label>
+                  <label className="form-label">District / City</label>
                   <input
                     type="text"
                     name="city"
+                    placeholder="Enter district or city"
                     value={formData.city}
                     onChange={handleChange}
                     className="form-input"
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Pincode</label>
+                  <label className="form-label">Pincode / Dist</label>
                   <input
                     type="text"
                     name="pincode"

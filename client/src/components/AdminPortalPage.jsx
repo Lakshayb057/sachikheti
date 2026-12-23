@@ -3854,6 +3854,45 @@ export default function AdminPortalPage({ onNavigateHome }) {
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                           <div>
                             <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#4B5563', display: 'block', marginBottom: '2px' }}>
+                              Farm Location
+                            </label>
+                            <input
+                              type="text"
+                              value={billingCustomer.address}
+                              onChange={(e) => setBillingCustomer({ ...billingCustomer, address: e.target.value })}
+                              placeholder="Enter farm location / village"
+                              className="form-input"
+                              style={{ margin: 0, padding: '5px 8px', fontSize: '0.78rem' }}
+                            />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#4B5563', display: 'block', marginBottom: '2px' }}>
+                              Pincode / Dist
+                            </label>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                              <input
+                                type="text"
+                                value={billingCustomer.pincode}
+                                onChange={(e) => setBillingCustomer({ ...billingCustomer, pincode: e.target.value })}
+                                placeholder="Pincode"
+                                className="form-input"
+                                style={{ margin: 0, padding: '5px 6px', fontSize: '0.78rem' }}
+                              />
+                              <input
+                                type="text"
+                                value={billingCustomer.city}
+                                onChange={(e) => setBillingCustomer({ ...billingCustomer, city: e.target.value })}
+                                placeholder="District"
+                                className="form-input"
+                                style={{ margin: 0, padding: '5px 6px', fontSize: '0.78rem' }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                          <div>
+                            <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#4B5563', display: 'block', marginBottom: '2px' }}>
                               Payment Method
                             </label>
                             <select
@@ -8527,34 +8566,36 @@ export default function AdminPortalPage({ onNavigateHome }) {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Delivery Address *</label>
+                <label className="form-label">Farm Location *</label>
                 <input
                   type="text"
                   required
                   value={orderForm.address}
                   onChange={(e) => setOrderForm({ ...orderForm, address: e.target.value })}
                   className="form-input"
-                  placeholder="Enter full delivery address"
+                  placeholder="Enter farm location / village / address"
                 />
               </div>
 
               <div className="checkout-grid-2col">
                 <div className="form-group">
-                  <label className="form-label">City / District</label>
+                  <label className="form-label">District / City</label>
                   <input
                     type="text"
                     value={orderForm.city}
                     onChange={(e) => setOrderForm({ ...orderForm, city: e.target.value })}
                     className="form-input"
+                    placeholder="Enter district or city"
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Pincode</label>
+                  <label className="form-label">Pincode / Dist</label>
                   <input
                     type="text"
                     value={orderForm.pincode}
                     onChange={(e) => setOrderForm({ ...orderForm, pincode: e.target.value })}
                     className="form-input"
+                    placeholder="Enter 6-digit pincode"
                   />
                 </div>
               </div>
