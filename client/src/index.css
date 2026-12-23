@@ -5270,6 +5270,136 @@ a {
 }
 
 /* ==================================================== */
+/* OVERVIEW PAGE FIXED NO-SCROLL VIEWPORT (DESKTOP)     */
+/* ==================================================== */
+@media (min-width: 1024px) {
+  .admin-portal-main.overview-fixed-main {
+    overflow: hidden !important;
+    padding: 14px 24px !important;
+    height: calc(100vh - 68px) !important;
+    max-height: calc(100vh - 68px) !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .admin-portal-main.overview-fixed-main .admin-view-header {
+    margin-bottom: 10px;
+    flex-shrink: 0;
+  }
+
+  .admin-portal-main.overview-fixed-main .admin-view-title {
+    font-size: 1.45rem;
+    margin-bottom: 2px;
+  }
+
+  .admin-portal-main.overview-fixed-main .admin-view-sub {
+    font-size: 0.84rem;
+  }
+
+  .overview-tab-view {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    gap: 12px;
+    overflow: hidden;
+  }
+
+  .overview-tab-view .admin-kpi-grid {
+    gap: 12px;
+    margin-bottom: 0;
+    flex-shrink: 0;
+  }
+
+  .overview-tab-view .admin-kpi-card {
+    padding: 12px 14px;
+    gap: 12px;
+  }
+
+  .overview-tab-view .admin-kpi-value {
+    font-size: 1.3rem;
+  }
+
+  .overview-tab-view .admin-funnel-card {
+    padding: 12px 16px;
+    margin-top: 0;
+    flex-shrink: 0;
+  }
+
+  .overview-tab-view .admin-funnel-header {
+    margin-bottom: 10px;
+  }
+
+  .overview-tab-view .admin-funnel-step-item {
+    padding: 10px 12px;
+  }
+
+  .overview-tab-view .admin-funnel-step-count {
+    font-size: 1.25rem;
+  }
+
+  .overview-tab-view .admin-funnel-step-label {
+    font-size: 0.76rem;
+  }
+
+  .overview-tab-view .admin-funnel-step-pct {
+    font-size: 0.7rem;
+    margin-top: 3px;
+  }
+
+  .overview-tab-view .admin-funnel-progress-bar {
+    margin-top: 6px;
+  }
+
+  .overview-tab-view .admin-analytics-grid {
+    flex: 1 1 0;
+    min-height: 0;
+    margin-bottom: 0;
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  .overview-tab-view .admin-bar-card,
+  .overview-tab-view .admin-analytics-grid > div,
+  .overview-tab-view .admin-panel-card {
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .overview-tab-view .admin-bar-card,
+  .overview-tab-view .admin-panel-card {
+    padding: 14px 18px;
+  }
+
+  .overview-tab-view .admin-bar-list {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    gap: 10px;
+    margin-top: 10px;
+    padding-right: 4px;
+  }
+
+  .overview-tab-view .admin-donut-box {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 6px 0;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .overview-tab-view .admin-donut-legend {
+    max-height: 100%;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+}
+
+/* ==================================================== */
 /* CUSTOMER STORE & POS TERMINAL 2-COLUMN SPLIT LAYOUT  */
 /* ==================================================== */
 .admin-portal-main.pos-active-main {

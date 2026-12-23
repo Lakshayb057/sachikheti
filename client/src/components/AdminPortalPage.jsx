@@ -2978,7 +2978,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
         )}
 
         {/* Content View Area */}
-        <main className={`admin-portal-content admin-portal-main ${(activeTab === 'customer-store' || activeTab === 'billing') ? 'pos-active-main' : ''}`}>
+        <main className={`admin-portal-content admin-portal-main ${(activeTab === 'customer-store' || activeTab === 'billing') ? 'pos-active-main' : ''} ${activeTab === 'overview' ? 'overview-fixed-main' : ''}`}>
           
           {/* Mobile-Only In-Page Header (Rendered on Main Page <= 768px, Hidden on Desktop > 768px via CSS) */}
           <div className="admin-mobile-page-header">
@@ -3150,7 +3150,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
           {/* TAB 1: OVERVIEW METRICS                              */}
           {/* ==================================================== */}
           {activeTab === 'overview' && (
-            <div className="admin-tab-view">
+            <div className="admin-tab-view overview-tab-view">
               {/* KPI Cards Grid */}
               <div className="admin-kpi-grid">
                 <div className="admin-kpi-card">
@@ -3199,7 +3199,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
               </div>
 
               {/* 1. ORDER FULFILLMENT FUNNEL */}
-              <div className="admin-funnel-card" style={{ marginTop: '28px' }}>
+              <div className="admin-funnel-card">
                 <div className="admin-funnel-header">
                   <div>
                     <h3 className="admin-panel-title">Order Fulfillment Funnel</h3>
