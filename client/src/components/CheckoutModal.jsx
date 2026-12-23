@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, MessageCircle, CreditCard, CheckCircle2, ShieldCheck, Loader2 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { io } from 'socket.io-client';
+import { getSocket } from '../lib/socket';
 
 export default function CheckoutModal({ onClose }) {
   const { cartItems, subtotal, clearCart } = useCart();
@@ -45,9 +45,9 @@ export default function CheckoutModal({ onClose }) {
 
     fetchGatewayConfig();
 
-    // Listen to real-time gateway updates
-    const socket = io();
-    socket.on('settings:payment-gateway-updated', (updated) => {
+    // Listen to real-time gateway updates via shared singleton socket
+    const socket = getSocket();
+    const handleGatewayUpdate = (updated) => {
       if (isMounted) {
         const isEnabled = Boolean(updated?.razorpayEnabled);
         setGatewayConfig({
@@ -58,11 +58,16 @@ export default function CheckoutModal({ onClose }) {
           setPaymentMethod('WHATSAPP');
         }
       }
-    });
+    };
+    if (socket) {
+      socket.on('settings:payment-gateway-updated', handleGatewayUpdate);
+    }
 
     return () => {
       isMounted = false;
-      socket.disconnect();
+      if (socket) {
+        socket.off('settings:payment-gateway-updated', handleGatewayUpdate);
+      }
     };
   }, []);
 

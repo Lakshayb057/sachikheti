@@ -1,21 +1,28 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { CartProvider, useCart } from './context/CartContext';
 import AnnouncementBar from './components/AnnouncementBar';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
-import StoryPage from './components/StoryPage';
 import StorySection from './components/StorySection';
 import ProductCatalog from './components/ProductCatalog';
-import ProductsPage from './components/ProductsPage';
-import LeadersPage from './components/LeadersPage';
-import BlogsPage from './components/BlogsPage';
-import ContactPage from './components/ContactPage';
-import ProductDetailModal from './components/ProductDetailModal';
 import CartDrawer from './components/CartDrawer';
-import CheckoutModal from './components/CheckoutModal';
-import OrderTrackModal from './components/OrderTrackModal';
-import AdminPortalPage from './components/AdminPortalPage';
 import Footer from './components/Footer';
+
+const ProductsPage = lazy(() => import('./components/ProductsPage'));
+const StoryPage = lazy(() => import('./components/StoryPage'));
+const LeadersPage = lazy(() => import('./components/LeadersPage'));
+const BlogsPage = lazy(() => import('./components/BlogsPage'));
+const ContactPage = lazy(() => import('./components/ContactPage'));
+const ProductDetailModal = lazy(() => import('./components/ProductDetailModal'));
+const CheckoutModal = lazy(() => import('./components/CheckoutModal'));
+const OrderTrackModal = lazy(() => import('./components/OrderTrackModal'));
+const AdminPortalPage = lazy(() => import('./components/AdminPortalPage'));
+
+const PageLoader = () => (
+  <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#15733E', fontWeight: 700 }}>
+    Loading SachiKheti...
+  </div>
+);
 
 function MainApp() {
   const { isCheckoutOpen, setIsCheckoutOpen } = useCart();
@@ -69,9 +76,11 @@ function MainApp() {
   // If on /adminlog, render the dedicated Admin Portal App exclusively
   if (currentPath === '/adminlog') {
     return (
-      <AdminPortalPage
-        onNavigateHome={() => navigateTo('/')}
-      />
+      <Suspense fallback={<PageLoader />}>
+        <AdminPortalPage
+          onNavigateHome={() => navigateTo('/')}
+        />
+      </Suspense>
     );
   }
 
@@ -91,45 +100,47 @@ function MainApp() {
       />
 
       {/* Dedicated Page Routing */}
-      {currentPath === '/products' ? (
-        <ProductsPage
-          selectedCategory={selectedCategory}
-          onSelectCategory={(cat) => setSelectedCategory(cat)}
-          onOpenProductDetail={(prod) => setActiveProductDetail(prod)}
-          onNavigateHome={() => navigateTo('/')}
-        />
-      ) : currentPath === '/story' ? (
-        <StoryPage onExploreClick={() => navigateTo('/products')} />
-      ) : currentPath === '/leaders' ? (
-        <LeadersPage onExploreClick={() => navigateTo('/products')} />
-      ) : currentPath === '/blogs' ? (
-        <BlogsPage onExploreClick={() => navigateTo('/products')} />
-      ) : currentPath === '/contact' ? (
-        <ContactPage />
-      ) : (
-        <>
-          {/* Home Showcase */}
-          <Hero
-            onExploreClick={() => navigateTo('/products')}
-            onNavigateStory={() => navigateTo('/story')}
-          />
-
-          {/* Dynamic Product Catalog across Agricultural Categories (Top 3 on Home) */}
-          <ProductCatalog
-            isHome={true}
+      <Suspense fallback={<PageLoader />}>
+        {currentPath === '/products' ? (
+          <ProductsPage
             selectedCategory={selectedCategory}
-            onSelectCategory={handleSelectCategory}
+            onSelectCategory={(cat) => setSelectedCategory(cat)}
             onOpenProductDetail={(prod) => setActiveProductDetail(prod)}
-            onNavigateProducts={() => navigateTo('/products')}
+            onNavigateHome={() => navigateTo('/')}
           />
+        ) : currentPath === '/story' ? (
+          <StoryPage onExploreClick={() => navigateTo('/products')} />
+        ) : currentPath === '/leaders' ? (
+          <LeadersPage onExploreClick={() => navigateTo('/products')} />
+        ) : currentPath === '/blogs' ? (
+          <BlogsPage onExploreClick={() => navigateTo('/products')} />
+        ) : currentPath === '/contact' ? (
+          <ContactPage />
+        ) : (
+          <>
+            {/* Home Showcase */}
+            <Hero
+              onExploreClick={() => navigateTo('/products')}
+              onNavigateStory={() => navigateTo('/story')}
+            />
 
-          {/* SachiKheti LFPC Cooperative Story, Pillars & Board of Directors (2 Main Executives on Home) */}
-          <StorySection
-            onExploreClick={() => navigateTo('/products')}
-            onNavigateLeaders={() => navigateTo('/leaders')}
-          />
-        </>
-      )}
+            {/* Dynamic Product Catalog across Agricultural Categories (Top 3 on Home) */}
+            <ProductCatalog
+              isHome={true}
+              selectedCategory={selectedCategory}
+              onSelectCategory={handleSelectCategory}
+              onOpenProductDetail={(prod) => setActiveProductDetail(prod)}
+              onNavigateProducts={() => navigateTo('/products')}
+            />
+
+            {/* SachiKheti LFPC Cooperative Story, Pillars & Board of Directors (2 Main Executives on Home) */}
+            <StorySection
+              onExploreClick={() => navigateTo('/products')}
+              onNavigateLeaders={() => navigateTo('/leaders')}
+            />
+          </>
+        )}
+      </Suspense>
 
       {/* Footer */}
       <Footer
@@ -140,20 +151,22 @@ function MainApp() {
       {/* Modals & Drawers */}
       <CartDrawer />
 
-      {isCheckoutOpen && (
-        <CheckoutModal onClose={() => setIsCheckoutOpen(false)} />
-      )}
+      <Suspense fallback={null}>
+        {isCheckoutOpen && (
+          <CheckoutModal onClose={() => setIsCheckoutOpen(false)} />
+        )}
 
-      {activeProductDetail && (
-        <ProductDetailModal
-          product={activeProductDetail}
-          onClose={() => setActiveProductDetail(null)}
-        />
-      )}
+        {activeProductDetail && (
+          <ProductDetailModal
+            product={activeProductDetail}
+            onClose={() => setActiveProductDetail(null)}
+          />
+        )}
 
-      {isTrackerOpen && (
-        <OrderTrackModal onClose={() => setIsTrackerOpen(false)} />
-      )}
+        {isTrackerOpen && (
+          <OrderTrackModal onClose={() => setIsTrackerOpen(false)} />
+        )}
+      </Suspense>
     </div>
   );
 }

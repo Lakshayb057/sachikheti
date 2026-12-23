@@ -1,16 +1,36 @@
 import express from 'express';
+import argon2 from 'argon2';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import prisma, { isValidObjectId } from '../prisma.js';
+import {
+  loginRateLimiter,
+  checkAccountLock,
+  recordFailedLogin,
+  clearFailedLogins,
+} from '../middleware/security.js';
 
 const router = express.Router();
 
-// POST /api/auth/login
-router.post('/login', async (req, res) => {
-  try {
-    const { username, password } = req.body;
+export const ARGON2_OPTIONS = {
+  type: argon2.argon2id,
+  memoryCost: 65536, // 64 MiB
+  timeCost: 3,
+  parallelism: 1,
+};
 
-    if (!username || !password) {
+// Pre-computed Argon2id dummy hash to prevent user-enumeration timing leaks
+const DUMMY_ARGON2_HASH = await argon2.hash('SachiKheti_Dummy_Timing_Guard_2026!', ARGON2_OPTIONS);
+
+const getJwtSecret = () =>
+  process.env.JWT_SECRET || 'sachikheti_jwt_secret_lfpc_superadmin_2026';
+
+// POST /api/auth/login (Rate limited + Account lockout + Argon2id)
+router.post('/login', loginRateLimiter, async (req, res) => {
+  try {
+    const { username, password } = req.body || {};
+
+    if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password) {
       return res.status(400).json({
         success: false,
         statusCode: 400,
@@ -19,11 +39,26 @@ router.post('/login', async (req, res) => {
       });
     }
 
+    const cleanUsername = username.trim();
+    const lockStatus = checkAccountLock(cleanUsername);
+    if (lockStatus.locked) {
+      res.setHeader('Retry-After', String(lockStatus.retryAfterSeconds));
+      return res.status(429).json({
+        success: false,
+        statusCode: 429,
+        code: 'ACCOUNT_LOCKED',
+        retryAfterSeconds: lockStatus.retryAfterSeconds,
+        message: `Too many failed login attempts. Account temporarily locked for ${Math.ceil(lockStatus.retryAfterSeconds / 60)} minute(s).`,
+      });
+    }
+
     const admin = await prisma.admin.findUnique({
-      where: { username: username.trim() },
+      where: { username: cleanUsername },
     });
 
     if (!admin) {
+      await argon2.verify(DUMMY_ARGON2_HASH, password).catch(() => false);
+      recordFailedLogin(cleanUsername);
       return res.status(401).json({
         success: false,
         statusCode: 401,
@@ -32,8 +67,24 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    const isMatch = await bcrypt.compare(password, admin.passwordHash);
+    let isMatch = false;
+    const isArgon2Hash = admin.passwordHash?.startsWith('$argon2');
+    if (isArgon2Hash) {
+      isMatch = await argon2.verify(admin.passwordHash, password).catch(() => false);
+    } else {
+      isMatch = await bcrypt.compare(password, admin.passwordHash);
+      // Transparently upgrade legacy bcrypt hash to Argon2id on successful login
+      if (isMatch) {
+        const upgradedHash = await argon2.hash(password, ARGON2_OPTIONS);
+        await prisma.admin.update({
+          where: { id: admin.id },
+          data: { passwordHash: upgradedHash },
+        }).catch(() => {});
+      }
+    }
+
     if (!isMatch) {
+      recordFailedLogin(cleanUsername);
       return res.status(401).json({
         success: false,
         statusCode: 401,
@@ -41,17 +92,19 @@ router.post('/login', async (req, res) => {
         message: 'Invalid admin username or password.',
       });
     }
+
+    clearFailedLogins(cleanUsername);
 
     const token = jwt.sign(
       { id: admin.id, username: admin.username, role: admin.role },
-      process.env.JWT_SECRET || 'sachikheti_jwt_secret_lfpc_superadmin_2026',
-      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+      getJwtSecret(),
+      { algorithm: 'HS256', expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     );
 
     res.status(200).json({
       success: true,
       statusCode: 200,
-      message: 'Login successful. MongoDB session verified.',
+      message: 'Login successful. Argon2id & MongoDB session verified.',
       token,
       admin: {
         id: admin.id,
@@ -65,7 +118,6 @@ router.post('/login', async (req, res) => {
       success: false,
       statusCode: 500,
       message: 'Server error during admin authentication.',
-      error: error.message,
     });
   }
 });
@@ -84,7 +136,7 @@ router.get('/me', async (req, res) => {
 
   try {
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'sachikheti_jwt_secret_lfpc_superadmin_2026');
+    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
 
     if (!isValidObjectId(decoded.id)) {
       return res.status(401).json({

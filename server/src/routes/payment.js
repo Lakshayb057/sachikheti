@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import Razorpay from 'razorpay';
 import dotenv from 'dotenv';
 import { getPaymentGatewaySettings } from './settings.js';
+import { orderPaymentLimiter } from '../middleware/security.js';
 
 dotenv.config();
 
@@ -31,7 +32,7 @@ const getActiveRazorpayClient = () => {
 };
 
 // POST /api/payment/razorpay/create-order
-router.post('/create-order', async (req, res) => {
+router.post('/create-order', orderPaymentLimiter, async (req, res) => {
   try {
     const settings = getPaymentGatewaySettings();
     if (!settings.razorpayEnabled) {
@@ -50,8 +51,9 @@ router.post('/create-order', async (req, res) => {
     }
 
     const { amount, currency = 'INR', receipt } = req.body;
-    if (!amount) {
-      return res.status(400).json({ success: false, message: 'Order amount is required.' });
+    const numericAmount = Number(amount);
+    if (!numericAmount || isNaN(numericAmount) || numericAmount <= 0) {
+      return res.status(400).json({ success: false, message: 'Valid positive order amount is required.' });
     }
 
     const options = {
@@ -73,7 +75,7 @@ router.post('/create-order', async (req, res) => {
 });
 
 // POST /api/payment/razorpay/verify
-router.post('/verify', async (req, res) => {
+router.post('/verify', orderPaymentLimiter, async (req, res) => {
   try {
     const settings = getPaymentGatewaySettings();
     if (!settings.razorpayEnabled) {
@@ -105,7 +107,11 @@ router.post('/verify', async (req, res) => {
       .update(body.toString())
       .digest('hex');
 
-    if (expectedSignature === razorpay_signature) {
+    const sigBuf = Buffer.from(String(razorpay_signature), 'utf8');
+    const expBuf = Buffer.from(expectedSignature, 'utf8');
+    const isSignatureValid = sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+
+    if (isSignatureValid) {
       return res.json({
         success: true,
         verified: true,

@@ -1,5 +1,8 @@
 import jwt from 'jsonwebtoken';
 
+const getJwtSecret = () =>
+  process.env.JWT_SECRET || 'sachikheti_jwt_secret_lfpc_superadmin_2026';
+
 export const verifyAdminToken = (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -13,7 +16,7 @@ export const verifyAdminToken = (req, res, next) => {
 
   const token = authHeader.split(' ')[1];
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'sachikheti_jwt_secret_lfpc_superadmin_2026');
+    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
     req.admin = decoded;
     next();
   } catch (error) {
@@ -34,6 +37,18 @@ export const verifyAdminToken = (req, res, next) => {
   }
 };
 
+export const optionalAdminToken = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    try {
+      req.admin = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
+    } catch {
+      req.admin = null;
+    }
+  }
+  next();
+};
+
 export const requireAdmin = verifyAdminToken;
 export default verifyAdminToken;
-

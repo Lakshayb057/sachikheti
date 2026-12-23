@@ -1,18 +1,25 @@
 import express from 'express';
 import prisma, { isValidObjectId } from '../prisma.js';
-import { verifyAdminToken } from '../middleware/auth.js';
+import { verifyAdminToken, optionalAdminToken } from '../middleware/auth.js';
+import { orderPaymentLimiter } from '../middleware/security.js';
 import { broadcastRealtimeUpdate } from '../lib/broadcast.js';
 
 const router = express.Router();
 
-// Helper to generate unique order number e.g. SK-2026-8921
+class InsufficientStockError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'InsufficientStockError';
+    this.statusCode = 409;
+  }
+}
+
 const generateOrderNumber = () => {
   const year = new Date().getFullYear();
   const randomSuffix = Math.floor(1000 + Math.random() * 9000);
   return `SK-${year}-${randomSuffix}`;
 };
 
-// Helper to normalize items to an array for MongoDB storage and API responses
 function parseOrderItems(items) {
   if (Array.isArray(items)) return items;
   if (typeof items === 'string') {
@@ -26,7 +33,6 @@ function parseOrderItems(items) {
   return items && typeof items === 'object' ? [items] : [];
 }
 
-// Helper to shape order consistently for frontend clients
 function formatOrder(order) {
   if (!order) return order;
   return {
@@ -42,8 +48,63 @@ function parseOptionalNumber(val) {
   return isNaN(num) ? null : num;
 }
 
-// POST /api/orders (Create Order)
-router.post('/', async (req, res) => {
+/**
+ * Atomically adjust product stock within a Prisma ACID transaction.
+ * direction = -1 decrements stock (checks gte qty); direction = +1 restores stock.
+ */
+async function adjustStockForItems(tx, items, direction) {
+  const validItems = items
+    .map((item) => ({
+      prodId: item?.productId || item?.id,
+      qty: Math.max(1, parseInt(item?.quantity, 10) || 1),
+    }))
+    .filter((entry) => isValidObjectId(entry.prodId));
+
+  if (validItems.length === 0) return false;
+
+  const products = await tx.product.findMany({
+    where: { id: { in: validItems.map((v) => v.prodId) } },
+    select: { id: true, title: true, stockCount: true, inStock: true },
+  });
+  const prodMap = new Map(products.map((p) => [p.id, p]));
+
+  let stockChanged = false;
+  for (const { prodId, qty } of validItems) {
+    const product = prodMap.get(prodId);
+    if (!product) continue;
+
+    if (direction < 0) {
+      const res = await tx.product.updateMany({
+        where: { id: prodId, stockCount: { gte: qty } },
+        data: { stockCount: { decrement: qty } },
+      });
+      if (res.count === 0) {
+        throw new InsufficientStockError(
+          `Insufficient stock for "${product.title}". Available: ${product.stockCount}, Requested: ${qty}.`
+        );
+      }
+      if (product.stockCount - qty <= 0) {
+        await tx.product.update({ where: { id: prodId }, data: { inStock: false } });
+      }
+      stockChanged = true;
+    } else if (direction > 0) {
+      await tx.product.update({
+        where: { id: prodId },
+        data: {
+          stockCount: { increment: qty },
+          inStock: true,
+        },
+      });
+      stockChanged = true;
+    }
+  }
+  return stockChanged;
+}
+
+const TX_OPTIONS = { maxWait: 10000, timeout: 20000 };
+
+// POST /api/orders (Create Order with ACID stock reservation & anti-tampering price check)
+router.post('/', orderPaymentLimiter, optionalAdminToken, async (req, res) => {
   try {
     const {
       customerName,
@@ -71,8 +132,10 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please provide all required delivery details and cart items.' });
     }
 
-    let orderNumber = customOrderNumber || generateOrderNumber();
-    if (!customOrderNumber) {
+    const isAdminCaller = Boolean(req.admin);
+
+    let orderNumber = customOrderNumber && isAdminCaller ? customOrderNumber : generateOrderNumber();
+    if (!customOrderNumber || !isAdminCaller) {
       for (let attempt = 0; attempt < 5; attempt++) {
         const exists = await prisma.order.findUnique({ where: { orderNumber } });
         if (!exists) break;
@@ -80,36 +143,90 @@ router.post('/', async (req, res) => {
       }
     }
 
-    const order = await prisma.order.create({
-      data: {
-        orderNumber,
-        customerName,
-        customerPhone,
-        address,
-        city,
-        pincode,
-        items: parsedItems,
-        totalAmount: parseFloat(String(totalAmount || '0').replace(/[^0-9.]/g, '')) || 0,
-        subtotal: parseOptionalNumber(subtotal),
-        discount: parseOptionalNumber(discount),
-        delivery: parseOptionalNumber(delivery),
-        paymentMethod,
-        paymentStatus: paymentStatus || (paymentMethod === 'RAZORPAY' && razorpayId ? 'COMPLETED' : 'PENDING'),
-        orderStatus: orderStatus || (paymentMethod === 'RAZORPAY' ? 'CONFIRMED' : 'PENDING'),
-        razorpayId,
-        notes,
-        billType: billType || null,
-        rentalDetails: rentalDetails && typeof rentalDetails === 'object' ? rentalDetails : null,
+    const finalOrderStatus = isAdminCaller
+      ? (orderStatus || (paymentMethod === 'RAZORPAY' ? 'CONFIRMED' : 'PENDING'))
+      : (paymentMethod === 'RAZORPAY' && razorpayId ? 'CONFIRMED' : 'PENDING');
+
+    const finalPaymentStatus = isAdminCaller
+      ? (paymentStatus || (paymentMethod === 'RAZORPAY' && razorpayId ? 'COMPLETED' : 'PENDING'))
+      : (paymentMethod === 'RAZORPAY' && razorpayId ? 'PAID' : 'PENDING');
+
+    let stockChanged = false;
+    const order = await prisma.$transaction(async (tx) => {
+      let verifiedItems = parsedItems;
+      let computedTotal = parseFloat(String(totalAmount || '0').replace(/[^0-9.]/g, '')) || 0;
+
+      // For public storefront orders, enforce authoritative prices from MongoDB to prevent client-side price tampering
+      if (!isAdminCaller) {
+        const itemIds = parsedItems.map((it) => it?.productId || it?.id).filter((id) => isValidObjectId(id));
+        if (itemIds.length !== parsedItems.length) {
+          throw Object.assign(new Error('Invalid product reference in cart.'), { statusCode: 400 });
+        }
+        const dbProducts = await tx.product.findMany({
+          where: { id: { in: itemIds } },
+          select: { id: true, title: true, titlePunjabi: true, price: true, unit: true },
+        });
+        const dbMap = new Map(dbProducts.map((p) => [p.id, p]));
+
+        let serverTotal = 0;
+        verifiedItems = parsedItems.map((it) => {
+          const prodId = it.productId || it.id;
+          const dbProd = dbMap.get(prodId);
+          if (!dbProd) {
+            throw Object.assign(new Error(`Product "${it.title || prodId}" no longer exists.`), { statusCode: 400 });
+          }
+          const qty = Math.max(1, parseInt(it.quantity, 10) || 1);
+          serverTotal += dbProd.price * qty;
+          return {
+            ...it,
+            productId: dbProd.id,
+            title: dbProd.title,
+            titlePunjabi: dbProd.titlePunjabi,
+            price: dbProd.price,
+            quantity: qty,
+            unit: dbProd.unit,
+          };
+        });
+        computedTotal = serverTotal;
       }
-    });
+
+      if (finalOrderStatus !== 'CANCELLED') {
+        stockChanged = await adjustStockForItems(tx, verifiedItems, -1);
+      }
+
+      return tx.order.create({
+        data: {
+          orderNumber,
+          customerName,
+          customerPhone,
+          address,
+          city,
+          pincode,
+          items: verifiedItems,
+          totalAmount: computedTotal,
+          subtotal: isAdminCaller ? parseOptionalNumber(subtotal) : computedTotal,
+          discount: isAdminCaller ? parseOptionalNumber(discount) : null,
+          delivery: isAdminCaller ? parseOptionalNumber(delivery) : null,
+          paymentMethod,
+          paymentStatus: finalPaymentStatus,
+          orderStatus: finalOrderStatus,
+          razorpayId,
+          notes,
+          billType: billType || null,
+          rentalDetails: rentalDetails && typeof rentalDetails === 'object' ? rentalDetails : null,
+        },
+      });
+    }, TX_OPTIONS);
 
     const formatted = formatOrder(order);
 
-    // Real-time WebSocket IO Broadcast with Live Overview Metrics
     try {
       const io = req.app.get('io');
       if (io) {
-        await broadcastRealtimeUpdate(io, 'orders:updated', { action: 'create', order: formatted });
+        broadcastRealtimeUpdate(io, 'orders:updated', { action: 'create', order: formatted });
+        if (stockChanged) {
+          io.emit('products:updated', { action: 'stock_adjust', orderId: formatted.id });
+        }
       }
     } catch (ioErr) {
       console.warn('Socket broadcast warning:', ioErr.message);
@@ -121,6 +238,12 @@ router.post('/', async (req, res) => {
       data: formatted,
     });
   } catch (error) {
+    if (error instanceof InsufficientStockError) {
+      return res.status(409).json({ success: false, code: 'INSUFFICIENT_STOCK', message: error.message });
+    }
+    if (error.statusCode === 400) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
     console.error('Create order error:', error);
     res.status(500).json({ success: false, message: 'Failed to place order' });
   }
@@ -154,8 +277,8 @@ router.get('/', verifyAdminToken, async (req, res) => {
   }
 });
 
-// GET /api/orders/track/:orderNumber (Public Order Tracking)
-router.get('/track/:orderNumber', async (req, res) => {
+// GET /api/orders/track/:orderNumber (Public Order Tracking - rate limited)
+router.get('/track/:orderNumber', orderPaymentLimiter, async (req, res) => {
   try {
     const order = await prisma.order.findUnique({
       where: { orderNumber: req.params.orderNumber },
@@ -172,7 +295,7 @@ router.get('/track/:orderNumber', async (req, res) => {
   }
 });
 
-// PATCH /api/orders/:id/status (Admin Only)
+// PATCH /api/orders/:id/status (Admin Only - ACID stock restore on CANCELLED)
 router.patch('/:id/status', verifyAdminToken, async (req, res) => {
   try {
     const { id } = req.params;
@@ -180,32 +303,47 @@ router.patch('/:id/status', verifyAdminToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
-    const existing = await prisma.order.findUnique({ where: { id } });
-    if (!existing) {
+    const { orderStatus, paymentStatus, status } = req.body;
+    const finalStatus = orderStatus || status;
+
+    let stockChanged = false;
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({ where: { id } });
+      if (!existing) return null;
+
+      const items = parseOrderItems(existing.items);
+      if (finalStatus === 'CANCELLED' && existing.orderStatus !== 'CANCELLED') {
+        stockChanged = await adjustStockForItems(tx, items, +1);
+      } else if (finalStatus && finalStatus !== 'CANCELLED' && existing.orderStatus === 'CANCELLED') {
+        stockChanged = await adjustStockForItems(tx, items, -1);
+      }
+
+      const updateData = {};
+      if (finalStatus) updateData.orderStatus = finalStatus;
+      if (paymentStatus) updateData.paymentStatus = paymentStatus;
+
+      return tx.order.update({ where: { id }, data: updateData });
+    }, TX_OPTIONS);
+
+    if (!updated) {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
-
-    const { orderStatus, paymentStatus, status } = req.body;
-
-    const finalStatus = orderStatus || status;
-    const updateData = {};
-    if (finalStatus) updateData.orderStatus = finalStatus;
-    if (paymentStatus) updateData.paymentStatus = paymentStatus;
-
-    const updated = await prisma.order.update({
-      where: { id },
-      data: updateData,
-    });
 
     const formatted = formatOrder(updated);
 
     const io = req.app.get('io');
     if (io) {
-      await broadcastRealtimeUpdate(io, 'orders:updated', { action: 'status_update', order: formatted });
+      broadcastRealtimeUpdate(io, 'orders:updated', { action: 'status_update', order: formatted });
+      if (stockChanged) {
+        io.emit('products:updated', { action: 'stock_adjust', orderId: id });
+      }
     }
 
     res.json({ success: true, message: 'Order status updated', data: formatted });
   } catch (error) {
+    if (error instanceof InsufficientStockError) {
+      return res.status(409).json({ success: false, code: 'INSUFFICIENT_STOCK', message: error.message });
+    }
     console.error('Update order status error:', error);
     res.status(500).json({ success: false, message: 'Failed to update order status' });
   }
@@ -216,11 +354,6 @@ router.put('/:id', verifyAdminToken, async (req, res) => {
   try {
     const { id } = req.params;
     if (!isValidObjectId(id)) {
-      return res.status(404).json({ success: false, message: 'Order not found' });
-    }
-
-    const existing = await prisma.order.findUnique({ where: { id } });
-    if (!existing) {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
@@ -240,41 +373,61 @@ router.put('/:id', verifyAdminToken, async (req, res) => {
       rentalDetails,
     } = req.body;
 
-    const updateData = {};
-    if (customerName !== undefined) updateData.customerName = customerName;
-    if (customerPhone !== undefined) updateData.customerPhone = customerPhone;
-    if (address !== undefined) updateData.address = address;
-    if (city !== undefined) updateData.city = city;
-    if (pincode !== undefined) updateData.pincode = pincode;
-    if (totalAmount !== undefined) updateData.totalAmount = parseFloat(totalAmount);
-    if (orderStatus !== undefined) updateData.orderStatus = orderStatus;
-    if (paymentStatus !== undefined) updateData.paymentStatus = paymentStatus;
-    if (paymentMethod !== undefined) updateData.paymentMethod = paymentMethod;
-    if (notes !== undefined) updateData.notes = notes;
-    if (items !== undefined) updateData.items = parseOrderItems(items);
-    if (billType !== undefined) updateData.billType = billType;
-    if (rentalDetails !== undefined) updateData.rentalDetails = rentalDetails;
+    let stockChanged = false;
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({ where: { id } });
+      if (!existing) return null;
 
-    const updated = await prisma.order.update({
-      where: { id },
-      data: updateData,
-    });
+      const existingItems = parseOrderItems(existing.items);
+      if (orderStatus === 'CANCELLED' && existing.orderStatus !== 'CANCELLED') {
+        stockChanged = await adjustStockForItems(tx, existingItems, +1);
+      } else if (orderStatus && orderStatus !== 'CANCELLED' && existing.orderStatus === 'CANCELLED') {
+        stockChanged = await adjustStockForItems(tx, items !== undefined ? parseOrderItems(items) : existingItems, -1);
+      }
+
+      const updateData = {};
+      if (customerName !== undefined) updateData.customerName = customerName;
+      if (customerPhone !== undefined) updateData.customerPhone = customerPhone;
+      if (address !== undefined) updateData.address = address;
+      if (city !== undefined) updateData.city = city;
+      if (pincode !== undefined) updateData.pincode = pincode;
+      if (totalAmount !== undefined) updateData.totalAmount = parseFloat(totalAmount);
+      if (orderStatus !== undefined) updateData.orderStatus = orderStatus;
+      if (paymentStatus !== undefined) updateData.paymentStatus = paymentStatus;
+      if (paymentMethod !== undefined) updateData.paymentMethod = paymentMethod;
+      if (notes !== undefined) updateData.notes = notes;
+      if (items !== undefined) updateData.items = parseOrderItems(items);
+      if (billType !== undefined) updateData.billType = billType;
+      if (rentalDetails !== undefined) updateData.rentalDetails = rentalDetails;
+
+      return tx.order.update({ where: { id }, data: updateData });
+    }, TX_OPTIONS);
+
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Order not found' });
+    }
 
     const formatted = formatOrder(updated);
 
     const io = req.app.get('io');
     if (io) {
-      await broadcastRealtimeUpdate(io, 'orders:updated', { action: 'update', order: formatted });
+      broadcastRealtimeUpdate(io, 'orders:updated', { action: 'update', order: formatted });
+      if (stockChanged) {
+        io.emit('products:updated', { action: 'stock_adjust', orderId: id });
+      }
     }
 
     res.json({ success: true, message: 'Order updated successfully', data: formatted });
   } catch (error) {
+    if (error instanceof InsufficientStockError) {
+      return res.status(409).json({ success: false, code: 'INSUFFICIENT_STOCK', message: error.message });
+    }
     console.error('Update order error:', error);
     res.status(500).json({ success: false, message: 'Failed to update order' });
   }
 });
 
-// DELETE /api/orders/:id (Admin Only - Delete order)
+// DELETE /api/orders/:id (Admin Only - ACID stock restore + delete)
 router.delete('/:id', verifyAdminToken, async (req, res) => {
   try {
     const { id } = req.params;
@@ -282,18 +435,28 @@ router.delete('/:id', verifyAdminToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
-    const existing = await prisma.order.findUnique({ where: { id } });
-    if (!existing) {
+    let stockChanged = false;
+    const deleted = await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({ where: { id } });
+      if (!existing) return null;
+
+      if (existing.orderStatus !== 'CANCELLED') {
+        stockChanged = await adjustStockForItems(tx, parseOrderItems(existing.items), +1);
+      }
+
+      return tx.order.delete({ where: { id } });
+    }, TX_OPTIONS);
+
+    if (!deleted) {
       return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
-    await prisma.order.delete({
-      where: { id }
-    });
-
     const io = req.app.get('io');
     if (io) {
-      await broadcastRealtimeUpdate(io, 'orders:updated', { action: 'delete', id });
+      broadcastRealtimeUpdate(io, 'orders:updated', { action: 'delete', id });
+      if (stockChanged) {
+        io.emit('products:updated', { action: 'stock_adjust', orderId: id });
+      }
     }
 
     res.json({ success: true, message: 'Order deleted successfully from database' });

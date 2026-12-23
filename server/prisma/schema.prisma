@@ -44,6 +44,10 @@ model Product {
   specs        Json?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([featured])
+  @@index([createdAt])
 }
 
 model Order {
@@ -68,6 +72,9 @@ model Order {
   rentalDetails Json?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+
+  @@index([orderStatus])
+  @@index([createdAt])
 }
 
 model Banner {
@@ -77,6 +84,8 @@ model Banner {
   isActive    Boolean  @default(true)
   link        String?
   createdAt   DateTime @default(now())
+
+  @@index([isActive])
 }
 
 model StoreSetting {
@@ -105,6 +114,8 @@ model Leader {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@index([isActive, displayOrder])
 }
 
 model Blog {
@@ -121,4 +132,6 @@ model Blog {
   isPublished   Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+
+  @@index([isPublished, createdAt])
 }

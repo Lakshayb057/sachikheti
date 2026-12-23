@@ -446,11 +446,48 @@ export default function AdminPortalPage({ onNavigateHome }) {
         setRealtimeAlert(`🔔 New Order Received: #${data.order.orderNumber} (₹${data.order.totalAmount}) from ${data.order.customerName}`);
         setTimeout(() => setRealtimeAlert(null), 8000);
       }
-      loadAllData();
+      if (token) {
+        fetch('/api/orders', { headers: { Authorization: `Bearer ${token}` } })
+          .then((r) => r.json())
+          .then((res) => { if (res.success) setOrders(res.data || []); })
+          .catch(() => {});
+      }
     };
 
-    const handleGenericRefresh = () => {
-      loadAllData();
+    const refreshProducts = () => {
+      fetch('/api/products')
+        .then((r) => r.json())
+        .then((res) => { if (res.success) setProducts(res.data || []); })
+        .catch(() => {});
+    };
+
+    const refreshCategoriesAndProducts = () => {
+      fetch('/api/categories')
+        .then((r) => r.json())
+        .then((res) => { if (res.success) setCategories(res.data || []); })
+        .catch(() => {});
+      refreshProducts();
+    };
+
+    const refreshBanners = () => {
+      fetch('/api/banners?all=true')
+        .then((r) => r.json())
+        .then((res) => { if (res.success && res.data?.length > 0) setBanner(res.data[0]); })
+        .catch(() => {});
+    };
+
+    const refreshLeaders = () => {
+      fetch('/api/leaders?all=true')
+        .then((r) => r.json())
+        .then((res) => { if (res.success) setLeaders(res.data || []); })
+        .catch(() => {});
+    };
+
+    const refreshBlogs = () => {
+      fetch('/api/blogs?all=true')
+        .then((r) => r.json())
+        .then((res) => { if (res.success) setBlogs(res.data || []); })
+        .catch(() => {});
     };
 
     const handleWhatsAppRealtime = (waData) => {
@@ -473,12 +510,12 @@ export default function AdminPortalPage({ onNavigateHome }) {
 
     socket.on('metrics:updated', handleMetricsUpdate);
     socket.on('orders:updated', handleOrderRealtime);
-    socket.on('categories:updated', handleGenericRefresh);
-    socket.on('catalogs:updated', handleGenericRefresh);
-    socket.on('products:updated', handleGenericRefresh);
-    socket.on('banners:updated', handleGenericRefresh);
-    socket.on('leaders:updated', handleGenericRefresh);
-    socket.on('blogs:updated', handleGenericRefresh);
+    socket.on('categories:updated', refreshCategoriesAndProducts);
+    socket.on('catalogs:updated', refreshCategoriesAndProducts);
+    socket.on('products:updated', refreshProducts);
+    socket.on('banners:updated', refreshBanners);
+    socket.on('leaders:updated', refreshLeaders);
+    socket.on('blogs:updated', refreshBlogs);
     socket.on('whatsapp:status', handleWhatsAppRealtime);
     socket.on('settings:bill-design-updated', handleBillDesignRealtime);
     socket.on('settings:payment-gateway-updated', handleGatewayRealtime);
@@ -488,12 +525,12 @@ export default function AdminPortalPage({ onNavigateHome }) {
       socket.off('disconnect', onDisconnect);
       socket.off('metrics:updated', handleMetricsUpdate);
       socket.off('orders:updated', handleOrderRealtime);
-      socket.off('categories:updated', handleGenericRefresh);
-      socket.off('catalogs:updated', handleGenericRefresh);
-      socket.off('products:updated', handleGenericRefresh);
-      socket.off('banners:updated', handleGenericRefresh);
-      socket.off('leaders:updated', handleGenericRefresh);
-      socket.off('blogs:updated', handleGenericRefresh);
+      socket.off('categories:updated', refreshCategoriesAndProducts);
+      socket.off('catalogs:updated', refreshCategoriesAndProducts);
+      socket.off('products:updated', refreshProducts);
+      socket.off('banners:updated', refreshBanners);
+      socket.off('leaders:updated', refreshLeaders);
+      socket.off('blogs:updated', refreshBlogs);
       socket.off('whatsapp:status', handleWhatsAppRealtime);
       socket.off('settings:bill-design-updated', handleBillDesignRealtime);
       socket.off('settings:payment-gateway-updated', handleGatewayRealtime);
@@ -3683,98 +3720,6 @@ export default function AdminPortalPage({ onNavigateHome }) {
                           ₹{billingSubtotal.toLocaleString('en-IN')}
                         </span>
                       </div>
-                    </div>
-
-                    {/* TIER 1.5: Pinned Quick Action & Grand Total Bar (Visible at top on all screens) */}
-                    <div className="pos-bill-top-actions">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
-                        <span style={{ fontSize: '0.94rem', fontWeight: 800, color: '#1F2937' }}>Grand Total:</span>
-                        <span style={{ fontSize: '1.35rem', fontWeight: 900, color: billDesign.accentColor }}>
-                          ₹{billingGrandTotal.toLocaleString('en-IN')}
-                        </span>
-                      </div>
-
-                      {/* Quick Print & WhatsApp Action Buttons */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '8px' }}>
-                        <button
-                          type="button"
-                          onClick={handleDirectPrintVirtualBill}
-                          disabled={billingCart.length === 0}
-                          className="btn btn-secondary"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '6px',
-                            padding: '8px 10px',
-                            fontSize: '0.82rem',
-                            fontWeight: 700,
-                          }}
-                        >
-                          <Printer size={14} />
-                          <span>Print Preview</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={handleDirectWhatsAppVirtualBill}
-                          disabled={billingCart.length === 0 || sendingBillPdf}
-                          className="btn btn-secondary"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '6px',
-                            padding: '8px 10px',
-                            fontSize: '0.82rem',
-                            fontWeight: 700,
-                            color: '#15803D',
-                            borderColor: '#BBF7D0',
-                            background: '#F0FDF4',
-                          }}
-                        >
-                          {sendingBillPdf ? <RefreshCw size={14} className="spin" /> : <Send size={14} />}
-                          <span>
-                            {sendingBillPdf
-                              ? 'Sending PDF...'
-                              : whatsappStatus?.status === 'CONNECTED'
-                                ? 'WhatsApp PDF'
-                                : 'Send WhatsApp'}
-                          </span>
-                        </button>
-                      </div>
-
-                      {/* Primary Save & Finalize Order Button */}
-                      <button
-                        type="button"
-                        onClick={handleCreateBill}
-                        disabled={generatingBill || billingCart.length === 0}
-                        className="btn btn-primary"
-                        style={{
-                          width: '100%',
-                          padding: '11px',
-                          fontSize: '0.92rem',
-                          fontWeight: 800,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '8px',
-                          background: billDesign.accentColor,
-                          borderColor: billDesign.accentColor,
-                        }}
-                      >
-                        {generatingBill ? (
-                          <>
-                            <RefreshCw size={16} className="spin" />
-                            <span>Recording Official Invoice...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Receipt size={16} />
-                            <span>Save & Finalize Bill (₹{billingGrandTotal.toLocaleString('en-IN')})</span>
-                          </>
-                        )}
-                      </button>
                     </div>
                   </div>
 

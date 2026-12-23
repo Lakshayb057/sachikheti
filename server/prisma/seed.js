@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import argon2 from 'argon2';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
@@ -14,11 +14,15 @@ const __dirname = path.dirname(__filename);
 async function main() {
   console.log('🌱 Starting SachiKheti MongoDB database seed...');
 
-  // 1. Create or update Superadmin
+  // 1. Create or update Superadmin using Argon2id
   const adminUsername = process.env.ADMIN_USERNAME || 'SachiKhetiAdmin';
   const adminPassword = process.env.ADMIN_PASSWORD || 'Sachi@Kheti123';
-  const salt = await bcrypt.genSalt(10);
-  const passwordHash = await bcrypt.hash(adminPassword, salt);
+  const passwordHash = await argon2.hash(adminPassword, {
+    type: argon2.argon2id,
+    memoryCost: 65536,
+    timeCost: 3,
+    parallelism: 1,
+  });
 
   const admin = await prisma.admin.upsert({
     where: { username: adminUsername },

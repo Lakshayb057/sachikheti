@@ -23,11 +23,17 @@ export function fileToBase64(file) {
 export async function uploadToServer(file, folder = 'products') {
   try {
     const base64Data = await fileToBase64(file);
+    const adminToken = typeof localStorage !== 'undefined'
+      ? localStorage.getItem('sachikheti_admin_token')
+      : null;
+    const headers = { 'Content-Type': 'application/json' };
+    if (adminToken) {
+      headers.Authorization = `Bearer ${adminToken}`;
+    }
+
     const res = await fetch('/api/upload', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({
         image: base64Data,
         filename: file.name,

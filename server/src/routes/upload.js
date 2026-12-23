@@ -3,8 +3,12 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
+import { verifyAdminToken } from '../middleware/auth.js';
+import { uploadLimiter } from '../middleware/security.js';
 
 const router = express.Router();
+const ALLOWED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif']);
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -24,8 +28,8 @@ function getSupabaseAdmin() {
   });
 }
 
-// POST /api/upload - Accepts base64 image, uploads to Supabase CDN (with admin bypass) + local disk backup
-router.post('/', async (req, res) => {
+// POST /api/upload (Admin Only + Rate Limited + Strict Image Allowlist)
+router.post('/', verifyAdminToken, uploadLimiter, async (req, res) => {
   try {
     const { image, filename = 'image.jpg', folder = 'products' } = req.body;
 
@@ -53,17 +57,31 @@ router.post('/', async (req, res) => {
       const parts = image.split(';base64,');
       const mimeMatch = parts[0].match(/:(.*?)$/);
       if (mimeMatch && mimeMatch[1]) {
-        mimeType = mimeMatch[1];
-        if (mimeType.includes('png')) extension = 'png';
-        else if (mimeType.includes('webp')) extension = 'webp';
-        else if (mimeType.includes('gif')) extension = 'gif';
-        else if (mimeType.includes('svg')) extension = 'svg';
-        else extension = 'jpg';
+        mimeType = mimeMatch[1].toLowerCase();
+        if (mimeType === 'image/png') extension = 'png';
+        else if (mimeType === 'image/webp') extension = 'webp';
+        else if (mimeType === 'image/gif') extension = 'gif';
+        else if (mimeType === 'image/jpeg' || mimeType === 'image/jpg') extension = 'jpg';
+        else {
+          return res.status(400).json({
+            success: false,
+            statusCode: 400,
+            message: 'Unsupported image format. Only PNG, JPEG, WEBP, and GIF are allowed.',
+          });
+        }
       }
       base64Data = parts[1];
     } else {
-      const ext = path.extname(filename).replace('.', '');
-      if (ext) extension = ext.toLowerCase();
+      const ext = path.extname(filename).replace('.', '').toLowerCase();
+      if (ext) extension = ext;
+    }
+
+    if (!ALLOWED_EXTENSIONS.has(extension)) {
+      return res.status(400).json({
+        success: false,
+        statusCode: 400,
+        message: 'Invalid file extension. Only JPG, PNG, WEBP, and GIF images are permitted.',
+      });
     }
 
     const safeFilename = filename
@@ -73,6 +91,13 @@ router.post('/', async (req, res) => {
     const filePath = path.join(targetDir, finalFilename);
 
     const buffer = Buffer.from(base64Data, 'base64');
+    if (buffer.length > MAX_UPLOAD_BYTES) {
+      return res.status(413).json({
+        success: false,
+        statusCode: 413,
+        message: 'Image exceeds maximum allowed size of 10 MB.',
+      });
+    }
     fs.writeFileSync(filePath, buffer);
 
     const localUrl = `/uploads/${safeFolder}/${finalFilename}`;

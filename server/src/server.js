@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
 import http from 'http';
+import zlib from 'zlib';
 import { Server as SocketIOServer } from 'socket.io';
 import { fileURLToPath } from 'url';
 
@@ -20,6 +21,7 @@ import settingsRouter, { initStoreSettings } from './routes/settings.js';
 import leadersRouter from './routes/leaders.js';
 import blogsRouter from './routes/blogs.js';
 import { setWhatsAppIO, resumeWhatsAppIfSaved } from './lib/whatsapp.js';
+import { securityHeaders, sanitizeInputs, globalApiLimiter } from './middleware/security.js';
 
 dotenv.config();
 
@@ -28,6 +30,9 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
 
 // Create HTTP server for Express and Socket.IO
 const server = http.createServer(app);
@@ -53,10 +58,51 @@ io.on('connection', (socket) => {
   });
 });
 
-// Middleware with high payload limit for image uploads
+// Lightweight gzip compression for JSON/JS/CSS/HTML responses
+app.use((req, res, next) => {
+  const acceptEncoding = req.headers['accept-encoding'] || '';
+  if (!acceptEncoding.includes('gzip') || req.path.startsWith('/uploads')) {
+    return next();
+  }
+  const origSend = res.send.bind(res);
+  res.send = (body) => {
+    if (res.headersSent || !body || res.getHeader('Content-Encoding')) {
+      return origSend(body);
+    }
+    const buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
+    if (buf.length < 1024) {
+      return origSend(body);
+    }
+    const contentType = res.getHeader('Content-Type') || '';
+    const isCompressible =
+      typeof body === 'string' ||
+      /json|text|javascript|css|svg|xml/i.test(String(contentType)) ||
+      !contentType;
+    if (!isCompressible) {
+      return origSend(body);
+    }
+    zlib.gzip(buf, (err, compressed) => {
+      if (err) return origSend(body);
+      if (!contentType && typeof body === 'object' && !Buffer.isBuffer(body)) {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      }
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.removeHeader('Content-Length');
+      return origSend(compressed);
+    });
+    return res;
+  };
+  next();
+});
+
+// Security headers, CORS, body parsing, input sanitization & global API rate limiting
+app.use(securityHeaders);
 app.use(cors());
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
+app.use(sanitizeInputs);
+app.use('/api', globalApiLimiter);
 
 // Static upload file serving
 const publicUploadsPath = path.join(__dirname, '../../client/public/uploads');
@@ -100,16 +146,21 @@ app.get('/api/health', async (req, res) => {
   });
 });
 
-// Serve frontend build if deployed together on single server
+// Serve frontend build with long-term immutable caching for hashed assets
 const clientDistPath = path.join(__dirname, '../../client/dist');
+app.use('/assets', express.static(path.join(clientDistPath, 'assets'), {
+  maxAge: '365d',
+  immutable: true,
+}));
 app.use(express.static(clientDistPath, {
-  maxAge: '1d',
+  maxAge: '1h',
 }));
 
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
     return next();
   }
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(clientDistPath, 'index.html'), (err) => {
     if (err) {
       res.status(200).send('SachiKheti API server is operational. Client bundle not built yet.');

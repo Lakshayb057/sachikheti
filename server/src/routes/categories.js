@@ -162,17 +162,17 @@ router.delete('/:id', verifyAdminToken, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Category not found' });
     }
 
-    // Delete associated products first to maintain clean referential integrity in MongoDB
-    await prisma.product.deleteMany({ where: { categoryId: id } });
-    await prisma.category.delete({
-      where: { id }
-    });
+    // Atomically delete associated products and category in a single MongoDB ACID transaction
+    await prisma.$transaction(async (tx) => {
+      await tx.product.deleteMany({ where: { categoryId: id } });
+      await tx.category.delete({ where: { id } });
+    }, { maxWait: 10000, timeout: 20000 });
 
     // Real-time WebSocket IO Broadcast with Live Overview Metrics
     try {
       const io = req.app.get('io');
       if (io) {
-        await broadcastRealtimeUpdate(io, 'categories:updated', { action: 'delete', id });
+        broadcastRealtimeUpdate(io, 'categories:updated', { action: 'delete', id });
         io.emit('catalogs:updated', { action: 'delete', id });
       }
     } catch (ioErr) {
