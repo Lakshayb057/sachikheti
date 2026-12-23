@@ -5158,64 +5158,6 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   </div>
                 </div>
 
-                {/* 2. TOOLBAR & EXPORT ACTIONS */}
-                <div
-                  style={{
-                    background: '#F9FAFB',
-                    borderBottom: '1px solid #E5E7EB',
-                    padding: '10px 16px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '10px',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
-
-                    <button
-                      type="button"
-                      onClick={exportHistoryToCSV}
-                      className="btn btn-secondary btn-sm"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        background: '#0D522C',
-                        color: '#FFFFFF',
-                        border: '1px solid #22C55E',
-                        fontWeight: 700,
-                        fontSize: '0.78rem',
-                        padding: '6px 12px',
-                        height: '32px',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap',
-                      }}
-                      title="Export full ledger as CSV / XLSX file"
-                    >
-                      <Download size={13} />
-                      <span>Export .CSV</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={loadAllData}
-                      className="btn btn-secondary btn-sm"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: '6px 10px',
-                        height: '32px',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                      }}
-                      title="Refresh Ledger"
-                    >
-                      <RefreshCw size={13} />
-                    </button>
-                  </div>
-                </div>
-
                 {/* 4. EXCEL WORKSHEET TABLE GRID */}
                 {historyViewMode === 'table' ? (
                   <div style={{ overflowX: 'auto', background: '#FFFFFF', maxHeight: '72vh' }}>
