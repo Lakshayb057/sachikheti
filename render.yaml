@@ -9,7 +9,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        value: postgresql://sachiketi_user:JoEREBMX6RjAcCQlVzDCKWgr49A9zUYm@dpg-dbkbc3ss728c73cm0ec0-a.oregon-postgres.render.com/sachiketi?sslmode=require
+        value: mongodb+srv://sachikheti4_db_user:SAdxic5IWSs2RmAG@sachikheti.opxlfgp.mongodb.net/sachikheti?retryWrites=true&w=majority
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_EXPIRES_IN
@@ -24,4 +24,3 @@ services:
         value: rzp_test_mock_sachikheti
       - key: RAZORPAY_KEY_SECRET
         value: rzp_test_secret_sachikheti
-

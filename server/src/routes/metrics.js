@@ -5,7 +5,7 @@ import { verifyAdminToken } from '../middleware/auth.js';
 const router = express.Router();
 
 /**
- * Compute real-time aggregated metrics directly from SQLite database via Prisma.
+ * Compute real-time aggregated metrics directly from MongoDB database via Prisma.
  */
 export async function calculateLiveMetrics() {
   const [

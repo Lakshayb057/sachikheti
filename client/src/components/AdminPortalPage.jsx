@@ -326,7 +326,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
         fetch('/api/orders', { headers }).then(r => r.json()).catch(() => ({ data: [] })),
         fetch('/api/products').then(r => r.json()).catch(() => ({ data: [] })),
         fetch('/api/categories').then(r => r.json()).catch(() => ({ data: [] })),
-        fetch('/api/banners').then(r => r.json()).catch(() => ({ data: [] })),
+        fetch('/api/banners?all=true').then(r => r.json()).catch(() => ({ data: [] })),
         fetch('/api/admin/metrics', { headers }).then(r => r.json()).catch(() => null),
         fetch('/api/whatsapp/status').then(r => r.json()).catch(() => null),
         fetch('/api/settings/bill-design').then(r => r.json()).catch(() => null),
@@ -659,7 +659,9 @@ export default function AdminPortalPage({ onNavigateHome }) {
 
       // Parse any pre-existing specs first
       let baseSpecs = {};
-      if (typeof productForm.specs === 'string' && productForm.specs.trim()) {
+      if (productForm.specs && typeof productForm.specs === 'object') {
+        baseSpecs = { ...productForm.specs };
+      } else if (typeof productForm.specs === 'string' && productForm.specs.trim()) {
         try {
           baseSpecs = JSON.parse(productForm.specs);
         } catch (e) {
@@ -714,7 +716,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
         inStock: Boolean(productForm.inStock),
         stockCount: parseInt(productForm.stockCount, 10) || 0,
         featured: Boolean(productForm.featured),
-        specs: JSON.stringify(specsObj),
+        specs: specsObj,
       };
 
       const res = await fetch(url, {
@@ -1327,40 +1329,54 @@ export default function AdminPortalPage({ onNavigateHome }) {
   // ==========================================
   // PAST ORDERS & BILLS HISTORY ACTIONS
   // ==========================================
-  const handleViewPastBill = (order) => {
+  const buildInvoiceFromOrder = (order) => {
     let parsedItems = [];
     try {
       parsedItems = typeof order.items === 'string' ? JSON.parse(order.items) : order.items;
     } catch (e) {
       parsedItems = [];
     }
-    let discount = 0;
-    let delivery = 0;
+    const safeItems = Array.isArray(parsedItems) ? parsedItems : [];
     const notesStr = order.notes || '';
-    if (notesStr) {
-      const discMatch = notesStr.match(/Discount:\s*₹?([\d.]+)/i);
-      const delMatch = notesStr.match(/Delivery:\s*₹?([\d.]+)/i);
+    let discount = order.discount !== undefined && order.discount !== null ? Number(order.discount) : 0;
+    let delivery = order.delivery !== undefined && order.delivery !== null ? Number(order.delivery) : 0;
+
+    if (notesStr && (!order.discount && !order.delivery)) {
+      const discMatch = notesStr.match(/(?:Discount|Disc):\s*₹?([\d.]+)/i);
+      const delMatch = notesStr.match(/(?:Delivery|Del):\s*₹?([\d.]+)/i);
       if (discMatch) discount = parseFloat(discMatch[1]) || 0;
       if (delMatch) delivery = parseFloat(delMatch[1]) || 0;
     }
 
     const hasRentalNote = notesStr.includes('[POS RENTAL]') || notesStr.includes('Tenure:');
-    const isRentalItems = (parsedItems || []).some((it) => {
+    const isRentalItems = safeItems.some((it) => {
       const u = (it.unit || '').toLowerCase();
       const t = (it.title || it.name || '').toLowerCase();
       return it.isRental || it.isForRent || u.includes('acre') || u.includes('hour') || t.includes('tractor') || t.includes('leveler');
     });
 
-    let tenure = '';
-    let penaltyRate = '';
-    const tenureMatch = notesStr.match(/Tenure:\s*([^|]+)/i);
-    const penaltyMatch = notesStr.match(/Penalty:\s*([^|]+)/i);
-    if (tenureMatch) tenure = tenureMatch[1].trim();
-    if (penaltyMatch) penaltyRate = penaltyMatch[1].trim();
+    const isRental = order.billType === 'rental' || order.billType === 'combined' || Boolean(order.rentalDetails) || hasRentalNote || isRentalItems;
 
-    const isRental = hasRentalNote || isRentalItems;
+    let rentalDetails = order.rentalDetails || null;
+    if (isRental && !rentalDetails) {
+      let tenure = '';
+      let penaltyRate = '';
+      const tenureMatch = notesStr.match(/Tenure:\s*([^|]+)/i);
+      const penaltyMatch = notesStr.match(/Penalty:\s*([^|]+)/i);
+      if (tenureMatch) tenure = tenureMatch[1].trim();
+      if (penaltyMatch) penaltyRate = penaltyMatch[1].trim();
 
-    const invoice = {
+      rentalDetails = {
+        tenure: tenure || billDesign.defaultRentalTenure || '1 Acre',
+        penaltyRate: penaltyRate || `₹${billDesign.defaultPenaltyPerHour || 250}/extra hr | ₹${billDesign.defaultPenaltyPerAcre || 500}/extra acre`,
+        gracePeriod: billDesign.defaultGracePeriod || '1 Hour',
+        operatorIncluded: true,
+      };
+    }
+
+    const computedSubtotal = safeItems.reduce((sum, it) => sum + (Number(it.price || 0) * Number(it.quantity || 1)), 0);
+
+    return {
       id: order.id,
       orderNumber: order.orderNumber,
       date: order.createdAt,
@@ -1373,95 +1389,29 @@ export default function AdminPortalPage({ onNavigateHome }) {
       paymentStatus: order.paymentStatus,
       orderStatus: order.orderStatus || order.status,
       notes: order.notes,
-      items: (parsedItems || []).map((it) => ({
+      items: safeItems.map((it) => ({
         title: it.title || it.name,
         price: Number(it.price || 0),
         quantity: Number(it.quantity || 1),
         unit: it.unit || '',
         subtotal: Number(it.price || 0) * Number(it.quantity || 1),
       })),
-      subtotal: (parsedItems || []).reduce((sum, it) => sum + (Number(it.price || 0) * Number(it.quantity || 1)), 0),
+      subtotal: order.subtotal !== undefined && order.subtotal !== null ? Number(order.subtotal) : computedSubtotal,
       discount,
       delivery,
       totalAmount: order.totalAmount,
-      billType: isRental ? 'rental' : 'direct_sale',
-      rentalDetails: isRental ? {
-        tenure: tenure || billDesign.defaultRentalTenure || '1 Acre',
-        penaltyRate: penaltyRate || `₹${billDesign.defaultPenaltyPerHour || 250}/extra hr | ₹${billDesign.defaultPenaltyPerAcre || 500}/extra acre`,
-        gracePeriod: billDesign.defaultGracePeriod || '1 Hour',
-        operatorIncluded: true,
-      } : null,
+      billType: order.billType || (isRental ? 'rental' : 'direct_sale'),
+      rentalDetails,
     };
-    setGeneratedInvoice(invoice);
+  };
+
+  const handleViewPastBill = (order) => {
+    setGeneratedInvoice(buildInvoiceFromOrder(order));
     setShowInvoiceModal(true);
   };
 
   const handleWhatsAppPastBill = (order) => {
-    let parsedItems = [];
-    try {
-      parsedItems = typeof order.items === 'string' ? JSON.parse(order.items) : order.items;
-    } catch (e) {
-      parsedItems = [];
-    }
-    let discount = 0;
-    let delivery = 0;
-    const notesStr = order.notes || '';
-    if (notesStr) {
-      const discMatch = notesStr.match(/Discount:\s*₹?([\d.]+)/i);
-      const delMatch = notesStr.match(/Delivery:\s*₹?([\d.]+)/i);
-      if (discMatch) discount = parseFloat(discMatch[1]) || 0;
-      if (delMatch) delivery = parseFloat(delMatch[1]) || 0;
-    }
-
-    const hasRentalNote = notesStr.includes('[POS RENTAL]') || notesStr.includes('Tenure:');
-    const isRentalItems = (parsedItems || []).some((it) => {
-      const u = (it.unit || '').toLowerCase();
-      const t = (it.title || it.name || '').toLowerCase();
-      return it.isRental || it.isForRent || u.includes('acre') || u.includes('hour') || t.includes('tractor') || t.includes('leveler');
-    });
-
-    let tenure = '';
-    let penaltyRate = '';
-    const tenureMatch = notesStr.match(/Tenure:\s*([^|]+)/i);
-    const penaltyMatch = notesStr.match(/Penalty:\s*([^|]+)/i);
-    if (tenureMatch) tenure = tenureMatch[1].trim();
-    if (penaltyMatch) penaltyRate = penaltyMatch[1].trim();
-
-    const isRental = hasRentalNote || isRentalItems;
-
-    const invoice = {
-      id: order.id,
-      orderNumber: order.orderNumber,
-      date: order.createdAt,
-      customerName: order.customerName,
-      customerPhone: order.customerPhone,
-      address: order.address,
-      city: order.city,
-      pincode: order.pincode,
-      paymentMethod: order.paymentMethod,
-      paymentStatus: order.paymentStatus,
-      orderStatus: order.orderStatus || order.status,
-      notes: order.notes,
-      items: (parsedItems || []).map((it) => ({
-        title: it.title || it.name,
-        price: Number(it.price || 0),
-        quantity: Number(it.quantity || 1),
-        unit: it.unit || '',
-        subtotal: Number(it.price || 0) * Number(it.quantity || 1),
-      })),
-      subtotal: (parsedItems || []).reduce((sum, it) => sum + (Number(it.price || 0) * Number(it.quantity || 1)), 0),
-      discount,
-      delivery,
-      totalAmount: order.totalAmount,
-      billType: isRental ? 'rental' : 'direct_sale',
-      rentalDetails: isRental ? {
-        tenure: tenure || billDesign.defaultRentalTenure || '1 Acre',
-        penaltyRate: penaltyRate || `₹${billDesign.defaultPenaltyPerHour || 250}/extra hr | ₹${billDesign.defaultPenaltyPerAcre || 500}/extra acre`,
-        gracePeriod: billDesign.defaultGracePeriod || '1 Hour',
-        operatorIncluded: true,
-      } : null,
-    };
-    handleWhatsAppInvoice(invoice);
+    handleWhatsAppInvoice(buildInvoiceFromOrder(order));
   };
 
   const handleTogglePaymentStatus = async (orderId, currentStatus) => {
@@ -1929,8 +1879,9 @@ export default function AdminPortalPage({ onNavigateHome }) {
   const handleSaveBanner = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch(`/api/banners/${banner.id}`, {
-        method: 'PUT',
+      const hasId = Boolean(banner.id && banner.id.trim());
+      const res = await fetch(hasId ? `/api/banners/${banner.id}` : '/api/banners', {
+        method: hasId ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
@@ -1943,8 +1894,11 @@ export default function AdminPortalPage({ onNavigateHome }) {
       });
       const data = await res.json();
       if (data.success) {
+        if (data.data) setBanner(data.data);
         setActionSuccess('Announcement ribbon updated live!');
         setTimeout(() => setActionSuccess(''), 3000);
+      } else {
+        alert(data.message || 'Failed to update banner');
       }
     } catch (err) {
       alert('Error updating banner');
@@ -7975,7 +7929,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
                   {editingOrder ? `Edit Order #${editingOrder.orderNumber}` : 'Create Manual Customer Order'}
                 </h3>
                 <p style={{ fontSize: '0.85rem', color: '#7A8B80' }}>
-                  Directly creates and modifies order records in the live PostgreSQL database.
+                  Directly creates and modifies order records in the live MongoDB database.
                 </p>
               </div>
               <button onClick={() => setShowOrderModal(false)} className="modal-close-btn">

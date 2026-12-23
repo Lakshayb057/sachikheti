@@ -1,7 +1,7 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import prisma from '../prisma.js';
+import prisma, { isValidObjectId } from '../prisma.js';
 
 const router = express.Router();
 
@@ -51,7 +51,7 @@ router.post('/login', async (req, res) => {
     res.status(200).json({
       success: true,
       statusCode: 200,
-      message: 'Login successful. Database session verified.',
+      message: 'Login successful. MongoDB session verified.',
       token,
       admin: {
         id: admin.id,
@@ -85,6 +85,16 @@ router.get('/me', async (req, res) => {
   try {
     const token = authHeader.split(' ')[1];
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'sachikheti_jwt_secret_lfpc_superadmin_2026');
+
+    if (!isValidObjectId(decoded.id)) {
+      return res.status(401).json({
+        success: false,
+        statusCode: 401,
+        code: 'INVALID_TOKEN',
+        message: 'Invalid authorization token. Please log in again.',
+      });
+    }
+
     const admin = await prisma.admin.findUnique({
       where: { id: decoded.id },
       select: { id: true, username: true, role: true, createdAt: true },
@@ -122,4 +132,3 @@ router.get('/me', async (req, res) => {
 });
 
 export default router;
-

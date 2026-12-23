@@ -10,7 +10,7 @@ import {
 } from '../lib/whatsapp.js';
 import { generateInvoicePDF } from '../lib/pdfGenerator.js';
 import { getStoreBillDesign } from './settings.js';
-import prisma from '../prisma.js';
+import prisma, { isValidObjectId } from '../prisma.js';
 import { requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -90,6 +90,9 @@ router.post('/send-bill-pdf', requireAdmin, async (req, res) => {
 
     // If orderId is provided, fetch order record from DB
     if (!targetBillData && orderId) {
+      if (!isValidObjectId(orderId)) {
+        return res.status(404).json({ success: false, message: 'Order record not found' });
+      }
       const order = await prisma.order.findUnique({ where: { id: orderId } });
       if (!order) {
         return res.status(404).json({ success: false, message: 'Order record not found' });
@@ -109,6 +112,11 @@ router.post('/send-bill-pdf', requireAdmin, async (req, res) => {
         pincode: order.pincode,
         items,
         totalAmount: order.totalAmount,
+        subtotal: order.subtotal,
+        discount: order.discount,
+        delivery: order.delivery,
+        billType: order.billType,
+        rentalDetails: order.rentalDetails,
         paymentMethod: order.paymentMethod,
         paymentStatus: order.paymentStatus,
         orderStatus: order.orderStatus,

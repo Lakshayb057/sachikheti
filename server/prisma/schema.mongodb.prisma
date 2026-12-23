@@ -1,0 +1,87 @@
+// Prisma schema for MongoDB Atlas (Primary Production & Development Database)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  username     String   @unique
+  passwordHash String
+  role         String   @default("SUPERADMIN")
+  createdAt    DateTime @default(now())
+}
+
+model Category {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  namePunjabi String
+  slug        String    @unique
+  description String?
+  icon        String?
+  imageUrl    String?
+  products    Product[]
+  createdAt   DateTime  @default(now())
+}
+
+model Product {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  title        String
+  titlePunjabi String
+  description  String
+  price        Float
+  unit         String
+  imageUrl     String
+  categoryId   String   @db.ObjectId
+  category     Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  inStock      Boolean  @default(true)
+  stockCount   Int      @default(50)
+  featured     Boolean  @default(false)
+  specs        Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Order {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  orderNumber   String   @unique
+  customerName  String
+  customerPhone String
+  address       String
+  city          String   @default("Fatehabad")
+  pincode       String?
+  items         Json
+  totalAmount   Float
+  subtotal      Float?
+  discount      Float?
+  delivery      Float?
+  paymentMethod String
+  paymentStatus String
+  orderStatus   String   @default("PENDING")
+  razorpayId    String?
+  notes         String?
+  billType      String?
+  rentalDetails Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Banner {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  message     String
+  isActive    Boolean  @default(true)
+  link        String?
+  createdAt   DateTime @default(now())
+}
+
+model StoreSetting {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+}

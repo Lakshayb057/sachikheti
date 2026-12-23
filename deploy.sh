@@ -1,11 +1,11 @@
 #!/bin/bash
 # ==============================================================================
-# SachiKheti Automated Deployment Script for Single AWS EC2 Instance
+# SachiKheti Automated Deployment Script for Single AWS EC2 / Linux Server
 # ==============================================================================
 
 set -e
 
-echo "🚀 Starting SachiKheti deployment on AWS EC2..."
+echo "🚀 Starting SachiKheti deployment..."
 
 PROJECT_DIR="/var/www/sachikheti"
 cd $PROJECT_DIR
@@ -13,19 +13,16 @@ cd $PROJECT_DIR
 # 1. Update source code (if using git)
 # git pull origin main
 
-# 2. Install server dependencies & prepare Prisma
+# 2. Install server dependencies & prepare Prisma for MongoDB Atlas
 echo "📦 Installing server dependencies..."
 cd $PROJECT_DIR/server
 npm install --production=false
 
-# 3. Apply AWS RDS PostgreSQL schema
-echo "🗄️ Syncing Prisma schema with AWS RDS..."
-# If connecting to RDS, use schema.postgresql.prisma:
-if [ -f "prisma/schema.postgresql.prisma" ]; then
-  cp prisma/schema.postgresql.prisma prisma/schema.prisma
-fi
+# 3. Sync MongoDB Atlas Prisma schema & indexes
+echo "🗄️ Syncing Prisma schema with MongoDB Atlas..."
+node prisma/prepare.js
 npx prisma generate
-npx prisma db push
+node prisma/push.js
 node prisma/seed.js
 
 # 4. Install client dependencies & build frontend bundle

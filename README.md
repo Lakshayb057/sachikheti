@@ -59,47 +59,30 @@ The client will run at `http://localhost:3000` and automatically proxies `/api` 
 
 ---
 
-## ☁️ Deployment Architecture: AWS RDS + Single AWS EC2
+## ☁️ Deployment Architecture: MongoDB Atlas + Render / Cloud Server
 
-This repository is optimized for deployment on a **single AWS EC2 instance** connected to an **AWS RDS PostgreSQL** instance:
+This repository is configured to connect to **MongoDB Atlas** via Prisma ORM:
 
 ```
-[Customer Browser] ──> Port 80/443 ──> [Nginx Reverse Proxy on EC2]
-                                            ├── Static Files (/client/dist)
-                                            └── /api/* Proxy ──> [PM2 Node.js (Port 5000)]
-                                                                       │
-                                                                 Prisma Connection
-                                                                       ▼
-                                                          [AWS RDS PostgreSQL DB]
+[Customer Browser] ──> HTTPS ──> [Express + React Production Server (Render / EC2)]
+                                        ├── Static Files (/client/dist)
+                                        └── /api/* ──> Prisma Client (MongoDB)
+                                                             │
+                                                             ▼
+                                                   [MongoDB Atlas Cluster]
 ```
 
-### 1. Configure AWS RDS PostgreSQL
-1. Create a PostgreSQL instance in AWS RDS.
-2. In `server/.env`, set your connection string:
+### 1. Configure MongoDB Atlas
+1. In `server/.env` (and in your Render Dashboard Environment Variables), set:
    ```env
-   DATABASE_URL="postgresql://<db_user>:<db_password>@<rds_endpoint>:5432/sachikhetidb?schema=public&sslmode=prefer"
+   DATABASE_URL="mongodb+srv://<db_user>:<db_password>@<cluster_host>/sachikheti?retryWrites=true&w=majority"
    ```
-3. To switch the Prisma schema to PostgreSQL, copy the ready schema:
+2. Ensure MongoDB Atlas **Network Access** allows connections from your server (`0.0.0.0/0` for Render dynamic IPs).
+3. Sync indexes and seed initial data:
    ```bash
-   cp server/prisma/schema.postgresql.prisma server/prisma/schema.prisma
-   cd server && npx prisma db push && node prisma/seed.js
+   cd server && node prisma/prepare.js && npx prisma generate && npx prisma db push && node prisma/seed.js
    ```
 
-### 2. Single AWS EC2 Instance Setup
-1. Launch an Ubuntu EC2 instance (e.g. `t3.small`).
-2. Install Node.js, Nginx, and PM2:
-   ```bash
-   sudo apt update && sudo apt install -y nginx nodejs npm
-   sudo npm install -g pm2
-   ```
-3. Copy `nginx.conf` into `/etc/nginx/sites-available/sachikheti` and enable it:
-   ```bash
-   sudo cp nginx.conf /etc/nginx/sites-available/sachikheti
-   sudo ln -s /etc/nginx/sites-available/sachikheti /etc/nginx/sites-enabled/
-   sudo nginx -t && sudo systemctl reload nginx
-   ```
-4. Run the automated deployment script:
-   ```bash
-   chmod +x deploy.sh
-   ./deploy.sh
-   ```
+### 2. Render / Single-Server Deployment
+1. Connect your repository to Render (uses `render.yaml` with `npm run build` and `npm start`).
+2. Or on an Ubuntu server, install Node.js, Nginx, and PM2, copy `nginx.conf`, and run `./deploy.sh`.

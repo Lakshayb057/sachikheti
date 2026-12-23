@@ -6,6 +6,7 @@ import http from 'http';
 import { Server as SocketIOServer } from 'socket.io';
 import { fileURLToPath } from 'url';
 
+import prisma from './prisma.js';
 import authRouter from './routes/auth.js';
 import categoriesRouter from './routes/categories.js';
 import productsRouter from './routes/products.js';
@@ -15,7 +16,7 @@ import bannersRouter from './routes/banners.js';
 import uploadRouter from './routes/upload.js';
 import metricsRouter from './routes/metrics.js';
 import whatsappRouter from './routes/whatsapp.js';
-import settingsRouter from './routes/settings.js';
+import settingsRouter, { initStoreSettings } from './routes/settings.js';
 import { setWhatsAppIO } from './lib/whatsapp.js';
 
 dotenv.config();
@@ -74,18 +75,28 @@ app.use('/api/admin/metrics', metricsRouter);
 app.use('/api/whatsapp', whatsappRouter);
 app.use('/api/settings', settingsRouter);
 
-// Health check endpoint
-app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    status: 'ok',
-    statusCode: 200,
+// Health check endpoint (with MongoDB Atlas ping verification)
+app.get('/api/health', async (req, res) => {
+  let dbConnected = false;
+  try {
+    await prisma.$runCommandRaw({ ping: 1 });
+    dbConnected = true;
+  } catch (err) {
+    console.warn('MongoDB health ping failed:', err.message);
+  }
+
+  res.status(dbConnected ? 200 : 503).json({
+    status: dbConnected ? 'ok' : 'degraded',
+    statusCode: dbConnected ? 200 : 503,
     service: 'SachiKheti API (LFPC)',
+    database: 'mongodb',
+    dbConnected,
     time: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development',
   });
 });
 
-// Serve frontend build if deployed together on single EC2
+// Serve frontend build if deployed together on single server
 const clientDistPath = path.join(__dirname, '../../client/dist');
 app.use(express.static(clientDistPath, {
   maxAge: '1d',
@@ -112,9 +123,18 @@ app.use((err, req, res, next) => {
   });
 });
 
+// Initialize MongoDB connection & store settings on startup
+prisma.$connect()
+  .then(() => {
+    console.log('🍃 Connected to MongoDB Atlas database.');
+    return initStoreSettings();
+  })
+  .catch((err) => {
+    console.error('⚠️ Initial MongoDB connection warning:', err.message);
+  });
+
 server.listen(PORT, () => {
   console.log(`🌾 SachiKheti backend running on http://localhost:${PORT}`);
   console.log(`📡 WebSocket IO active on ws://localhost:${PORT}`);
   console.log(`📡 Health check: http://localhost:${PORT}/api/health`);
 });
-

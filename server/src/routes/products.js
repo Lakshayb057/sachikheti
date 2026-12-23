@@ -1,5 +1,5 @@
 import express from 'express';
-import prisma from '../prisma.js';
+import prisma, { isValidObjectId } from '../prisma.js';
 import { verifyAdminToken } from '../middleware/auth.js';
 import { broadcastRealtimeUpdate } from '../lib/broadcast.js';
 
@@ -11,6 +11,24 @@ function sanitizePrice(val) {
   const clean = String(val).replace(/[^0-9.]/g, '');
   const parsed = parseFloat(clean);
   return isNaN(parsed) ? 0 : parsed;
+}
+
+// Helper to normalize product specs into structured JSON for MongoDB
+function parseSpecs(specs) {
+  if (specs === undefined) return undefined;
+  if (specs === null || specs === '') return null;
+  if (typeof specs === 'object') return specs;
+  if (typeof specs === 'string') {
+    const trimmed = specs.trim();
+    if (!trimmed) return null;
+    try {
+      const parsed = JSON.parse(trimmed);
+      return typeof parsed === 'object' && parsed !== null ? parsed : { Notes: String(parsed) };
+    } catch {
+      return { Notes: trimmed };
+    }
+  }
+  return null;
 }
 
 // GET /api/products
@@ -30,9 +48,9 @@ router.get('/', async (req, res) => {
 
     if (search && search.trim() !== '') {
       where.OR = [
-        { title: { contains: search } },
-        { titlePunjabi: { contains: search } },
-        { description: { contains: search } },
+        { title: { contains: search.trim(), mode: 'insensitive' } },
+        { titlePunjabi: { contains: search.trim(), mode: 'insensitive' } },
+        { description: { contains: search.trim(), mode: 'insensitive' } },
       ];
     }
 
@@ -56,6 +74,10 @@ router.get('/', async (req, res) => {
 // GET /api/products/:id
 router.get('/:id', async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
     const product = await prisma.product.findUnique({
       where: { id: req.params.id },
       include: { category: true }
@@ -89,14 +111,23 @@ router.post('/', verifyAdminToken, async (req, res) => {
       specs
     } = req.body;
 
-    if (!title || !price || !categoryId) {
+    if (!title || price === undefined || price === '' || !categoryId) {
       return res.status(400).json({ success: false, message: 'Title, price, and category are required.' });
+    }
+
+    if (!isValidObjectId(categoryId)) {
+      return res.status(400).json({ success: false, message: 'Invalid category ID.' });
+    }
+
+    const categoryExists = await prisma.category.findUnique({ where: { id: categoryId } });
+    if (!categoryExists) {
+      return res.status(400).json({ success: false, message: 'Selected category does not exist.' });
     }
 
     const newProduct = await prisma.product.create({
       data: {
-        title,
-        titlePunjabi: titlePunjabi || title,
+        title: title.trim(),
+        titlePunjabi: (titlePunjabi && titlePunjabi.trim()) ? titlePunjabi.trim() : title.trim(),
         description: description || '',
         price: sanitizePrice(price),
         unit: unit || 'Unit',
@@ -105,7 +136,7 @@ router.post('/', verifyAdminToken, async (req, res) => {
         inStock: Boolean(inStock),
         stockCount: parseInt(stockCount, 10) || 0,
         featured: Boolean(featured),
-        specs: typeof specs === 'object' ? JSON.stringify(specs) : specs || null,
+        specs: parseSpecs(specs) ?? null,
       },
       include: { category: true }
     });
@@ -131,6 +162,15 @@ router.post('/', verifyAdminToken, async (req, res) => {
 router.put('/:id', verifyAdminToken, async (req, res) => {
   try {
     const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
+    const existing = await prisma.product.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
     const {
       title,
       titlePunjabi,
@@ -152,12 +192,17 @@ router.put('/:id', verifyAdminToken, async (req, res) => {
     if (price !== undefined) updateData.price = sanitizePrice(price);
     if (unit !== undefined) updateData.unit = unit;
     if (imageUrl !== undefined) updateData.imageUrl = imageUrl;
-    if (categoryId !== undefined) updateData.categoryId = categoryId;
+    if (categoryId !== undefined) {
+      if (!isValidObjectId(categoryId)) {
+        return res.status(400).json({ success: false, message: 'Invalid category ID.' });
+      }
+      updateData.categoryId = categoryId;
+    }
     if (inStock !== undefined) updateData.inStock = Boolean(inStock);
     if (stockCount !== undefined) updateData.stockCount = parseInt(stockCount, 10);
     if (featured !== undefined) updateData.featured = Boolean(featured);
     if (specs !== undefined) {
-      updateData.specs = typeof specs === 'object' ? JSON.stringify(specs) : specs;
+      updateData.specs = parseSpecs(specs);
     }
 
     const updated = await prisma.product.update({
@@ -187,6 +232,15 @@ router.put('/:id', verifyAdminToken, async (req, res) => {
 router.delete('/:id', verifyAdminToken, async (req, res) => {
   try {
     const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
+    const existing = await prisma.product.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+
     await prisma.product.delete({
       where: { id }
     });

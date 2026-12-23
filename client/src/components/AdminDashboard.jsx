@@ -370,7 +370,9 @@ export default function AdminDashboard({ onClose }) {
 
       // Parse any pre-existing specs first
       let baseSpecs = {};
-      if (typeof productForm.specs === 'string' && productForm.specs.trim()) {
+      if (productForm.specs && typeof productForm.specs === 'object') {
+        baseSpecs = { ...productForm.specs };
+      } else if (typeof productForm.specs === 'string' && productForm.specs.trim()) {
         try {
           baseSpecs = JSON.parse(productForm.specs);
         } catch (err) {
@@ -425,7 +427,7 @@ export default function AdminDashboard({ onClose }) {
         inStock: Boolean(productForm.inStock),
         stockCount: parseInt(productForm.stockCount, 10) || 0,
         featured: Boolean(productForm.featured),
-        specs: JSON.stringify(specsObj),
+        specs: specsObj,
       };
 
       const res = await fetch(endpoint, {

@@ -1,5 +1,5 @@
 import express from 'express';
-import prisma from '../prisma.js';
+import prisma, { isValidObjectId } from '../prisma.js';
 import { verifyAdminToken } from '../middleware/auth.js';
 import { broadcastRealtimeUpdate } from '../lib/broadcast.js';
 
@@ -54,41 +54,21 @@ router.post('/', verifyAdminToken, async (req, res) => {
     }
     finalSlug = candidateSlug;
 
-    let newCategory;
-    try {
-      newCategory = await prisma.category.create({
-        data: {
-          name: name.trim(),
-          namePunjabi: (namePunjabi && namePunjabi.trim()) ? namePunjabi.trim() : name.trim(),
-          slug: finalSlug,
-          description: description ? description.trim() : null,
-          icon: icon ? icon.trim() : 'package',
-          imageUrl: imageUrl ? imageUrl.trim() : null,
-        },
-        include: {
-          _count: {
-            select: { products: true }
-          }
+    const newCategory = await prisma.category.create({
+      data: {
+        name: name.trim(),
+        namePunjabi: (namePunjabi && namePunjabi.trim()) ? namePunjabi.trim() : name.trim(),
+        slug: finalSlug,
+        description: description ? description.trim() : null,
+        icon: icon ? icon.trim() : 'package',
+        imageUrl: imageUrl ? imageUrl.trim() : null,
+      },
+      include: {
+        _count: {
+          select: { products: true }
         }
-      });
-    } catch (createErr) {
-      console.warn('Prisma create with imageUrl failed, retrying without imageUrl field:', createErr.message);
-      // Defensive fallback if the database column imageUrl is pending migration
-      newCategory = await prisma.category.create({
-        data: {
-          name: name.trim(),
-          namePunjabi: (namePunjabi && namePunjabi.trim()) ? namePunjabi.trim() : name.trim(),
-          slug: finalSlug,
-          description: description ? description.trim() : null,
-          icon: icon ? icon.trim() : 'package',
-        },
-        include: {
-          _count: {
-            select: { products: true }
-          }
-        }
-      });
-    }
+      }
+    });
 
     // Real-time WebSocket IO Broadcast with Live Overview Metrics
     try {
@@ -112,6 +92,10 @@ router.post('/', verifyAdminToken, async (req, res) => {
 router.put('/:id', verifyAdminToken, async (req, res) => {
   try {
     const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(404).json({ success: false, message: 'Category not found' });
+    }
+
     const { name, slug, description, icon, namePunjabi, imageUrl } = req.body;
 
     const updateData = {};
@@ -132,31 +116,20 @@ router.put('/:id', verifyAdminToken, async (req, res) => {
       updateData.slug = candidateSlug;
     }
 
-    let updated;
-    try {
-      updated = await prisma.category.update({
-        where: { id },
-        data: updateData,
-        include: {
-          _count: {
-            select: { products: true }
-          }
-        }
-      });
-    } catch (updateErr) {
-      console.warn('Prisma update with imageUrl failed, retrying without imageUrl field:', updateErr.message);
-      const fallbackData = { ...updateData };
-      delete fallbackData.imageUrl;
-      updated = await prisma.category.update({
-        where: { id },
-        data: fallbackData,
-        include: {
-          _count: {
-            select: { products: true }
-          }
-        }
-      });
+    const existing = await prisma.category.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Category not found' });
     }
+
+    const updated = await prisma.category.update({
+      where: { id },
+      data: updateData,
+      include: {
+        _count: {
+          select: { products: true }
+        }
+      }
+    });
 
     // Real-time WebSocket IO Broadcast with Live Overview Metrics
     try {
@@ -180,7 +153,16 @@ router.put('/:id', verifyAdminToken, async (req, res) => {
 router.delete('/:id', verifyAdminToken, async (req, res) => {
   try {
     const { id } = req.params;
-    // Delete associated products first if any exist to prevent foreign key errors
+    if (!isValidObjectId(id)) {
+      return res.status(404).json({ success: false, message: 'Category not found' });
+    }
+
+    const existing = await prisma.category.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Category not found' });
+    }
+
+    // Delete associated products first to maintain clean referential integrity in MongoDB
     await prisma.product.deleteMany({ where: { categoryId: id } });
     await prisma.category.delete({
       where: { id }
