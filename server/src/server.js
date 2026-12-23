@@ -3,7 +3,6 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
 import http from 'http';
-import zlib from 'zlib';
 import { Server as SocketIOServer } from 'socket.io';
 import { fileURLToPath } from 'url';
 
@@ -56,44 +55,6 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     // Client disconnected
   });
-});
-
-// Lightweight gzip compression for JSON/JS/CSS/HTML responses
-app.use((req, res, next) => {
-  const acceptEncoding = req.headers['accept-encoding'] || '';
-  if (!acceptEncoding.includes('gzip') || req.path.startsWith('/uploads')) {
-    return next();
-  }
-  const origSend = res.send.bind(res);
-  res.send = (body) => {
-    if (res.headersSent || !body || res.getHeader('Content-Encoding')) {
-      return origSend(body);
-    }
-    const buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
-    if (buf.length < 1024) {
-      return origSend(body);
-    }
-    const contentType = res.getHeader('Content-Type') || '';
-    const isCompressible =
-      typeof body === 'string' ||
-      /json|text|javascript|css|svg|xml/i.test(String(contentType)) ||
-      !contentType;
-    if (!isCompressible) {
-      return origSend(body);
-    }
-    zlib.gzip(buf, (err, compressed) => {
-      if (err) return origSend(body);
-      if (!contentType && typeof body === 'object' && !Buffer.isBuffer(body)) {
-        res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      }
-      res.setHeader('Content-Encoding', 'gzip');
-      res.setHeader('Vary', 'Accept-Encoding');
-      res.removeHeader('Content-Length');
-      return origSend(compressed);
-    });
-    return res;
-  };
-  next();
 });
 
 // Security headers, CORS, body parsing, input sanitization & global API rate limiting

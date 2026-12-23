@@ -810,17 +810,28 @@ export default function AdminPortalPage({ onNavigateHome }) {
         },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (data.success) {
+      const rawText = await res.text();
+      let data = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new Error(`Server returned HTTP ${res.status} (non-JSON response). Please try again.`);
+      }
+      if (res.status === 401) {
+        alert(data.message || 'Admin session expired. Please sign in again.');
+        handleLogout();
+        return;
+      }
+      if (res.ok && data.success) {
         setShowProductModal(false);
         setActionSuccess(editingProduct ? 'Product updated successfully!' : 'New agricultural product created and live in catalog!');
         setTimeout(() => setActionSuccess(''), 4000);
         loadAllData();
       } else {
-        alert(data.message || 'Error saving product');
+        alert(data.message || `Error saving product (HTTP ${res.status})`);
       }
     } catch (err) {
-      alert('Network error while saving product');
+      alert(err?.message ? `Could not save product: ${err.message}` : 'Network error while saving product');
     } finally {
       setSavingProduct(false);
     }
