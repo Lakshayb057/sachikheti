@@ -128,8 +128,12 @@ router.post('/', orderPaymentLimiter, optionalAdminToken, async (req, res) => {
     } = req.body;
 
     const parsedItems = parseOrderItems(items);
-    if (!customerName || !customerPhone || !address || parsedItems.length === 0) {
-      return res.status(400).json({ success: false, message: 'Please provide all required delivery details and cart items.' });
+    const phoneDigits = String(customerPhone || '').replace(/\D/g, '');
+    if (!customerName || !customerPhone || phoneDigits.length < 10 || !address || parsedItems.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide customer name, a valid 10-digit contact number, farm location, and cart items.',
+      });
     }
 
     const isAdminCaller = Boolean(req.admin);
@@ -252,7 +256,7 @@ router.post('/', orderPaymentLimiter, optionalAdminToken, async (req, res) => {
 // GET /api/orders (Admin Only - List All Orders)
 router.get('/', verifyAdminToken, async (req, res) => {
   try {
-    const { status, paymentMethod } = req.query;
+    const { status, paymentMethod, contact } = req.query;
     const where = {};
 
     if (status && status !== 'all') {
@@ -263,10 +267,23 @@ router.get('/', verifyAdminToken, async (req, res) => {
       where.paymentMethod = paymentMethod;
     }
 
-    const orders = await prisma.order.findMany({
+    let orders = await prisma.order.findMany({
       where,
       orderBy: { createdAt: 'desc' },
     });
+
+    if (contact && String(contact).trim()) {
+      const rawContact = String(contact).trim().toLowerCase();
+      const contactDigits = rawContact.replace(/\D/g, '');
+      orders = orders.filter((o) => {
+        const phoneStr = String(o.customerPhone || '').toLowerCase();
+        const phoneDigits = phoneStr.replace(/\D/g, '');
+        if (contactDigits.length >= 3) {
+          return phoneDigits.includes(contactDigits) || phoneStr.includes(rawContact);
+        }
+        return phoneStr.includes(rawContact);
+      });
+    }
 
     const formattedOrders = orders.map(formatOrder);
 

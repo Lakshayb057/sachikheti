@@ -158,6 +158,9 @@ export default function AdminPortalPage({ onNavigateHome }) {
 
   // Past Orders & Bills History State
   const [historySearch, setHistorySearch] = useState('');
+  const [historyContactFilter, setHistoryContactFilter] = useState('');
+  const [historyDbOrders, setHistoryDbOrders] = useState(null);
+  const [fetchingHistoryByContact, setFetchingHistoryByContact] = useState(false);
   const [historyTypeFilter, setHistoryTypeFilter] = useState('all'); // 'all', 'pos', 'store', 'whatsapp'
   const [historyPaymentStatusFilter, setHistoryPaymentStatusFilter] = useState('all'); // 'all', 'PAID', 'PENDING'
   const [historyPaymentMethodFilter, setHistoryPaymentMethodFilter] = useState('all'); // 'all', 'CASH', 'UPI', 'BANK_TRANSFER', 'RAZORPAY', 'CREDIT', 'WHATSAPP'
@@ -1178,7 +1181,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
     return {
       orderNumber: invNumber,
       customerName: billingCustomer.name.trim() || 'Direct Store Customer',
-      customerPhone: billingCustomer.phone.trim() || '8360253372',
+      customerPhone: billingCustomer.phone.trim(),
       address: billingCustomer.address.trim() || 'Store Direct / Local Delivery',
       city: billingCustomer.city.trim() || 'Fatehabad',
       pincode: billingCustomer.pincode.trim() || '125050',
@@ -1213,11 +1216,21 @@ export default function AdminPortalPage({ onNavigateHome }) {
     };
   };
 
+  const validateBillingContact = () => {
+    const digits = (billingCustomer.phone || '').replace(/\D/g, '');
+    if (digits.length < 10) {
+      alert('Customer Contact / Phone Number (at least 10 digits) is required for every order and bill.');
+      return false;
+    }
+    return true;
+  };
+
   const handleDirectPrintVirtualBill = () => {
     if (billingCart.length === 0) {
       alert('Virtual cart is empty! Please add products from the catalog first.');
       return;
     }
+    if (!validateBillingContact()) return;
     const inv = buildCurrentVirtualInvoice();
     setGeneratedInvoice(inv);
     setShowInvoiceModal(true);
@@ -1228,6 +1241,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
       alert('Virtual cart is empty! Please add products from the catalog first.');
       return;
     }
+    if (!validateBillingContact()) return;
     const inv = buildCurrentVirtualInvoice();
     handleWhatsAppInvoice(inv);
   };
@@ -1237,6 +1251,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
       alert('Please add at least one item to the virtual cart before generating a bill.');
       return;
     }
+    if (!validateBillingContact()) return;
     setGeneratingBill(true);
     try {
       const inv = buildCurrentVirtualInvoice();
@@ -1539,12 +1554,43 @@ export default function AdminPortalPage({ onNavigateHome }) {
     }
   };
 
+  const fetchHistoryByContact = async (contactQuery = historyContactFilter) => {
+    const trimmed = String(contactQuery || '').trim();
+    if (!trimmed) {
+      setHistoryDbOrders(null);
+      return;
+    }
+    setFetchingHistoryByContact(true);
+    try {
+      const res = await fetch(`/api/orders?contact=${encodeURIComponent(trimmed)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success && Array.isArray(data.data)) {
+        setHistoryDbOrders(data.data);
+      } else {
+        alert(data.message || 'Could not filter orders from database');
+      }
+    } catch (err) {
+      console.error('Filter history by contact error:', err);
+      alert('Network error while filtering orders by contact');
+    } finally {
+      setFetchingHistoryByContact(false);
+    }
+  };
+
+  const getFilteredHistoryFileSuffix = () => {
+    const contactDigits = (historyContactFilter || '').replace(/\D/g, '');
+    const datePart = new Date().toISOString().slice(0, 10);
+    return contactDigits ? `Contact_${contactDigits}_${datePart}` : datePart;
+  };
+
   const exportHistoryToCSV = () => {
     if (filteredHistory.length === 0) {
       alert('No order or bill records match your current filter.');
       return;
     }
-    const headers = ['Order/Bill Number', 'Record Type', 'Date & Time', 'Customer Name', 'Phone', 'Address', 'City', 'Payment Method', 'Payment Status', 'Order Status', 'Total Amount (INR)', 'Items Purchased'];
+    const headers = ['Order/Bill Number', 'Record Type', 'Date & Time', 'Customer Name', 'Phone', 'Address', 'City', 'Pincode', 'Payment Method', 'Payment Status', 'Order Status', 'Total Amount (INR)', 'Items Purchased'];
     const rows = filteredHistory.map((o) => {
       let itemsStr = '';
       try {
@@ -1563,6 +1609,7 @@ export default function AdminPortalPage({ onNavigateHome }) {
         `"${o.customerPhone || ''}"`,
         `"${(o.address || '').replace(/"/g, '""')}"`,
         `"${(o.city || '').replace(/"/g, '""')}"`,
+        `"${(o.pincode || '').replace(/"/g, '""')}"`,
         `"${o.paymentMethod || ''}"`,
         `"${o.paymentStatus || 'PENDING'}"`,
         `"${o.orderStatus || o.status || 'PENDING'}"`,
@@ -1571,14 +1618,103 @@ export default function AdminPortalPage({ onNavigateHome }) {
       ].join(',');
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvString = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob(['\uFEFF' + csvString], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `SachiKheti_Past_Orders_Bills_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.href = url;
+    link.download = `SachiKheti_Past_Orders_Bills_${getFilteredHistoryFileSuffix()}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const exportHistoryToXLS = () => {
+    if (filteredHistory.length === 0) {
+      alert('No order or bill records match your current filter.');
+      return;
+    }
+    const escapeHtml = (val) =>
+      String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const totalSum = filteredHistory.reduce((s, o) => s + Number(o.totalAmount || 0), 0);
+    const filterInfo = historyContactFilter.trim()
+      ? `Filtered by Contact: ${escapeHtml(historyContactFilter.trim())}`
+      : 'All Records';
+
+    const rowsHtml = filteredHistory.map((o) => {
+      let itemsStr = '';
+      try {
+        const its = typeof o.items === 'string' ? JSON.parse(o.items) : o.items;
+        itemsStr = (its || []).map((it) => `${it.quantity}x ${it.title} (₹${it.price})`).join('; ');
+      } catch (e) {
+        itemsStr = 'Items';
+      }
+      const isPos = (o.orderNumber || '').startsWith('SK-BILL') || (o.notes || '').includes('[Custom POS Bill]');
+      const typeLabel = isPos ? 'POS Counter Bill' : (o.paymentMethod === 'WHATSAPP' ? 'WhatsApp Order' : 'Web Store Order');
+      return `<tr>
+        <td>${escapeHtml(o.orderNumber)}</td>
+        <td>${escapeHtml(typeLabel)}</td>
+        <td>${escapeHtml(new Date(o.createdAt).toLocaleString('en-IN'))}</td>
+        <td>${escapeHtml(o.customerName)}</td>
+        <td style="mso-number-format:'\\@';">${escapeHtml(o.customerPhone)}</td>
+        <td>${escapeHtml(o.address)}</td>
+        <td>${escapeHtml(o.city)}</td>
+        <td>${escapeHtml(o.pincode)}</td>
+        <td>${escapeHtml(o.paymentMethod)}</td>
+        <td>${escapeHtml(o.paymentStatus || 'PENDING')}</td>
+        <td>${escapeHtml(o.orderStatus || o.status || 'PENDING')}</td>
+        <td>${Number(o.totalAmount || 0)}</td>
+        <td>${escapeHtml(itemsStr)}</td>
+      </tr>`;
+    }).join('');
+
+    const html = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="utf-8" /></head>
+      <body>
+        <table border="1" cellspacing="0" cellpadding="5">
+          <tr><th colspan="13" style="background:#15733E;color:#FFFFFF;font-size:14pt;">SachiKheti (LFPC) — Past Orders &amp; Bills Ledger (${filterInfo})</th></tr>
+          <tr style="background:#EBF7EE;font-weight:bold;">
+            <th>Order/Bill Number</th>
+            <th>Record Type</th>
+            <th>Date &amp; Time</th>
+            <th>Customer Name</th>
+            <th>Contact / Phone</th>
+            <th>Farm Location</th>
+            <th>District / City</th>
+            <th>Pincode</th>
+            <th>Payment Method</th>
+            <th>Payment Status</th>
+            <th>Order Status</th>
+            <th>Total Amount (INR)</th>
+            <th>Items Purchased</th>
+          </tr>
+          ${rowsHtml}
+          <tr style="font-weight:bold;background:#F3F4F6;">
+            <td colspan="11">Total (${filteredHistory.length} records)</td>
+            <td>${totalSum}</td>
+            <td></td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `;
+
+    const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `SachiKheti_Past_Orders_Bills_${getFilteredHistoryFileSuffix()}.xls`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const exportProductsToCSV = () => {
@@ -1877,8 +2013,9 @@ export default function AdminPortalPage({ onNavigateHome }) {
 
   const handleSaveOrder = async (e) => {
     e.preventDefault();
-    if (!orderForm.customerName.trim() || !orderForm.customerPhone.trim() || !orderForm.totalAmount) {
-      alert('Please fill customer name, phone, and total amount');
+    const phoneDigits = (orderForm.customerPhone || '').replace(/\D/g, '');
+    if (!orderForm.customerName.trim() || phoneDigits.length < 10 || !orderForm.totalAmount) {
+      alert('Please fill customer name, a valid 10-digit contact number, and total amount.');
       return;
     }
     setSavingOrder(true);
@@ -2320,7 +2457,19 @@ export default function AdminPortalPage({ onNavigateHome }) {
   });
 
   // History & Past Bills Filtered List & KPI Metrics
-  const filteredHistory = orders.filter((o) => {
+  const historySourceOrders = historyDbOrders !== null ? historyDbOrders : orders;
+  const filteredHistory = historySourceOrders.filter((o) => {
+    if (historyContactFilter.trim()) {
+      const rawContact = historyContactFilter.trim().toLowerCase();
+      const contactDigits = rawContact.replace(/\D/g, '');
+      const phoneStr = String(o.customerPhone || '').toLowerCase();
+      const phoneDigits = phoneStr.replace(/\D/g, '');
+      const matched = contactDigits.length >= 3
+        ? (phoneDigits.includes(contactDigits) || phoneStr.includes(rawContact))
+        : phoneStr.includes(rawContact);
+      if (!matched) return false;
+    }
+
     if (historySearch.trim()) {
       const q = historySearch.toLowerCase().trim();
       const matchNum = (o.orderNumber || '').toLowerCase().includes(q);
@@ -3151,15 +3300,26 @@ export default function AdminPortalPage({ onNavigateHome }) {
               )}
 
               {activeTab === 'history' && (
-                <button
-                  type="button"
-                  onClick={exportHistoryToCSV}
-                  className="btn btn-secondary btn-sm"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem' }}
-                >
-                  <Download size={13} />
-                  <span>Export CSV</span>
-                </button>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={exportHistoryToCSV}
+                    className="btn btn-secondary btn-sm"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem' }}
+                  >
+                    <Download size={13} />
+                    <span>Export .CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exportHistoryToXLS}
+                    className="btn btn-secondary btn-sm"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem' }}
+                  >
+                    <Download size={13} />
+                    <span>Export .XLS</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -3841,7 +4001,8 @@ export default function AdminPortalPage({ onNavigateHome }) {
                               Phone / WhatsApp *
                             </label>
                             <input
-                              type="text"
+                              type="tel"
+                              required
                               value={billingCustomer.phone}
                               onChange={(e) => setBillingCustomer({ ...billingCustomer, phone: e.target.value })}
                               placeholder="Enter 10-digit mobile number"
@@ -5146,10 +5307,29 @@ export default function AdminPortalPage({ onNavigateHome }) {
                         alignItems: 'center',
                         gap: '6px',
                       }}
-                      title="Download complete ledger as CSV/Excel spreadsheet"
+                      title="Download filtered ledger as .CSV"
                     >
                       <Download size={14} />
-                      <span>Export .XLSX / CSV</span>
+                      <span>Export .CSV</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={exportHistoryToXLS}
+                      className="btn btn-secondary btn-sm"
+                      style={{
+                        background: '#FFFFFF',
+                        color: '#15733E',
+                        border: '1px solid #D1D5DB',
+                        fontWeight: 700,
+                        fontSize: '0.78rem',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                      }}
+                      title="Download filtered ledger as .XLS Excel file"
+                    >
+                      <Download size={14} />
+                      <span>Export .XLS</span>
                     </button>
                     <button
                       type="button"
@@ -5185,6 +5365,91 @@ export default function AdminPortalPage({ onNavigateHome }) {
                       <RefreshCw size={14} className={loadingData ? 'spin' : ''} />
                     </button>
                   </div>
+                </div>
+
+                {/* 2. CONTACT FILTER & LEDGER SEARCH TOOLBAR */}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: '10px',
+                    padding: '10px 14px',
+                    background: '#F9FAFB',
+                    borderBottom: '1px solid #E5E7EB',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 280px', minWidth: '240px' }}>
+                    <Phone size={15} color="#15733E" style={{ flexShrink: 0 }} />
+                    <input
+                      type="tel"
+                      value={historyContactFilter}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setHistoryContactFilter(val);
+                        if (!val.trim()) setHistoryDbOrders(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          fetchHistoryByContact(historyContactFilter);
+                        }
+                      }}
+                      placeholder="Filter by Customer Contact / Phone (e.g. 9876543210)"
+                      className="form-input"
+                      style={{ margin: 0, padding: '6px 10px', fontSize: '0.8rem', flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fetchHistoryByContact(historyContactFilter)}
+                      disabled={fetchingHistoryByContact}
+                      className="btn btn-primary btn-sm"
+                      style={{ padding: '6px 12px', fontSize: '0.76rem', whiteSpace: 'nowrap' }}
+                    >
+                      {fetchingHistoryByContact ? 'Filtering...' : 'Filter DB'}
+                    </button>
+                    {(historyContactFilter || historyDbOrders !== null) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHistoryContactFilter('');
+                          setHistoryDbOrders(null);
+                        }}
+                        className="btn btn-secondary btn-sm"
+                        style={{ padding: '6px 10px', fontSize: '0.76rem', whiteSpace: 'nowrap' }}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '1 1 220px', minWidth: '200px' }}>
+                    <Search size={15} color="#6B7280" style={{ flexShrink: 0 }} />
+                    <input
+                      type="text"
+                      value={historySearch}
+                      onChange={(e) => setHistorySearch(e.target.value)}
+                      placeholder="Search bill #, customer name, city, or item..."
+                      className="form-input"
+                      style={{ margin: 0, padding: '6px 10px', fontSize: '0.8rem', flex: 1 }}
+                    />
+                  </div>
+
+                  {historyContactFilter.trim() && (
+                    <span
+                      style={{
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        background: '#EBF7EE',
+                        color: '#15733E',
+                        padding: '4px 10px',
+                        borderRadius: '999px',
+                        border: '1px solid rgba(21,115,62,0.25)',
+                      }}
+                    >
+                      Contact: {historyContactFilter.trim()} ({filteredHistory.length} {filteredHistory.length === 1 ? 'order' : 'orders'})
+                    </span>
+                  )}
                 </div>
 
                 {/* 4. EXCEL WORKSHEET TABLE GRID */}
@@ -5818,6 +6083,8 @@ export default function AdminPortalPage({ onNavigateHome }) {
                     type="button"
                     onClick={() => {
                       setHistorySearch('');
+                      setHistoryContactFilter('');
+                      setHistoryDbOrders(null);
                       setHistoryActiveSheet('all');
                       setHistoryTypeFilter('all');
                       setHistoryPaymentStatusFilter('all');

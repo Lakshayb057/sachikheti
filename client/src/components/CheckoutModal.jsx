@@ -77,8 +77,9 @@ export default function CheckoutModal({ onClose }) {
 
   const handleWhatsAppCheckout = async (e) => {
     e.preventDefault();
-    if (!formData.customerName || !formData.customerPhone || !formData.address) {
-      setErrorMsg('Please enter your Name, Phone Number, and Delivery Address.');
+    const phoneDigits = (formData.customerPhone || '').replace(/\D/g, '');
+    if (!formData.customerName.trim() || phoneDigits.length < 10 || !formData.address.trim()) {
+      setErrorMsg('Please enter your Name, a valid 10-digit Mobile Number, and Farm Location.');
       return;
     }
 
@@ -146,8 +147,9 @@ Please confirm my order and share estimated dispatch timing. Thanks!`;
 
   const handleRazorpayCheckout = async (e) => {
     e.preventDefault();
-    if (!formData.customerName || !formData.customerPhone || !formData.address) {
-      setErrorMsg('Please enter your Name, Phone Number, and Delivery Address.');
+    const phoneDigits = (formData.customerPhone || '').replace(/\D/g, '');
+    if (!formData.customerName.trim() || phoneDigits.length < 10 || !formData.address.trim()) {
+      setErrorMsg('Please enter your Name, a valid 10-digit Mobile Number, and Farm Location.');
       return;
     }
 
